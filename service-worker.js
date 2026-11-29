@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v11-auto-payment-status";
+const CACHE_VERSION = "cantina-riolando-v12-clean-next-order";
 
 const ARQUIVOS_ESTATICOS = [
   "/",

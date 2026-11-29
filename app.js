@@ -803,8 +803,32 @@ function confirmarPagamentoTotem(numeroPedido) {
     <p class="pagamento-totem-pedido">PEDIDO Nº ${htmlSeguro(numeroPedido || "")}</p>
     <h2>Pagamento efetuado!</h2>
     <p class="pagamento-totem-sucesso-texto">Seu pedido foi enviado para a cantina. Aguarde o chamado no balcão.</p>
-    <button class="pagamento-totem-novo" type="button" onclick="fecharPagamentoTotem()">Fazer novo pedido</button>
+    <button class="pagamento-totem-novo" type="button" onclick="fazerNovoPedidoTotem()">Fazer novo pedido</button>
   `;
+}
+
+function fazerNovoPedidoTotem() {
+  fecharPagamentoTotem();
+  limparCarrinho();
+
+  const nome = document.getElementById("clienteNome");
+  const email = document.getElementById("clienteEmail");
+  const busca = document.getElementById("buscaProdutos");
+
+  if (nome) nome.value = "";
+  if (email) email.value = "";
+  if (busca) busca.value = "";
+
+  paginaProdutos = 1;
+  categoriaAtual = "Todos";
+  buscaProdutos = "";
+  renderizarCategorias();
+  renderizarProdutos();
+
+  document.querySelector(".painel-produtos-totem")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
 }
 
 function fecharPagamentoTotem() {
