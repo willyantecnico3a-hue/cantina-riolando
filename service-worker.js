@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v2";
+const CACHE_VERSION = "cantina-riolando-v9-vercel-api";
 
 const ARQUIVOS_ESTATICOS = [
   "/",
@@ -6,6 +6,7 @@ const ARQUIVOS_ESTATICOS = [
   "/app.html",
   "/totem.html",
   "/style.css",
+  "/visual.css",
   "/app_mobile.css",
   "/totem_ui.css",
   "/app.js",
@@ -51,6 +52,7 @@ self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
   if (url.hostname.includes("supabase.co")) return;
   if (url.pathname.startsWith("/.netlify/functions/")) return;
+  if (url.pathname.startsWith("/api/")) return;
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

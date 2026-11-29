@@ -55,11 +55,20 @@ exports.handler = async function (event) {
       });
     }
 
-    if (!clienteNome || !clienteEmail) {
+    if (!clienteNome) {
       return resposta(400, {
         ok: false,
-        error: "Nome e e-mail do cliente sao obrigatorios."
+        error: "Nome do cliente e obrigatorio."
       });
+    }
+
+    if (clienteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
+      return resposta(400, { ok: false, error: "E-mail invalido." });
+    }
+
+    const emailPagamento = clienteEmail || normalizarEmail(process.env.MP_FALLBACK_EMAIL);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPagamento)) {
+      return resposta(503, { ok: false, error: "Configure MP_FALLBACK_EMAIL no Netlify para permitir Pix sem e-mail do aluno." });
     }
 
     if (itens.length === 0) {
@@ -114,7 +123,7 @@ exports.handler = async function (event) {
       total,
       descricao,
       clienteNome,
-      clienteEmail,
+      clienteEmail: emailPagamento,
       expiresAt,
       notificationUrl: montarNotificationUrl(event)
     });
@@ -256,7 +265,7 @@ async function criarPedidoNoBanco({ numeroPedido, clienteNome, clienteEmail, tot
     body: JSON.stringify({
       numero_pedido: numeroPedido,
       cliente_nome: clienteNome,
-      cliente_email: clienteEmail,
+      cliente_email: clienteEmail || null,
       total: Number(total.toFixed(2)),
       canal_venda: canalVenda,
       turno,
@@ -333,6 +342,11 @@ async function atualizarPedido(pedidoId, dadosAtualizacao) {
 function montarNotificationUrl(event) {
   if (process.env.MP_NOTIFICATION_URL) return process.env.MP_NOTIFICATION_URL;
   if (process.env.MP_WEBHOOK_URL) return process.env.MP_WEBHOOK_URL;
+
+  const vercelUrl = process.env.VERCEL_URL;
+  if (vercelUrl) {
+    return `https://${vercelUrl.replace(/\/$/, "")}/api/webhook-mercadopago`;
+  }
 
   const siteUrl = process.env.URL || process.env.DEPLOY_PRIME_URL;
   if (siteUrl && siteUrl.startsWith("https://")) {

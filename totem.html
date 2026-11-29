@@ -8,6 +8,7 @@
   <link rel="manifest" href="manifest-totem.json" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="totem_ui.css" />
+  <link rel="stylesheet" href="visual.css" />
 </head>
 <body class="modo-totem">
   <header class="topo topo-totem">
@@ -26,10 +27,10 @@
     <aside class="card carrinho carrinho-totem">
       <h2>Meu pedido</h2>
 
-      <label>Nome do cliente</label>
+      <label for="clienteNome">Nome do cliente</label>
       <input id="clienteNome" placeholder="Ex: Joao Silva" />
 
-      <label>E-mail institucional</label>
+      <label for="clienteEmail">E-mail institucional (opcional)</label>
       <input id="clienteEmail" type="email" placeholder="exemplo@aluno.educacao.sp.gov.br" />
 
       <div id="itensCarrinho"></div>

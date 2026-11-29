@@ -1,7 +1,7 @@
 {
   "name": "App Cantina Riolando",
   "short_name": "Cantina",
-  "start_url": "/app.html",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f5f7fa",

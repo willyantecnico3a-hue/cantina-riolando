@@ -1,66 +1,75 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#008f5a" />
-  <title>App Cantina Riolando</title>
-  <link rel="manifest" href="manifest-app.json" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="totem_ui.css" />
-  <link rel="stylesheet" href="app_mobile.css" />
+  <!DOCTYPE html>
+  <html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#008f5a" />
+    <title>App Cantina Riolando</title>
+    <link rel="manifest" href="manifest-app.json" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="totem_ui.css" />
+    <link rel="stylesheet" href="app_mobile.css" />
+    <link rel="stylesheet" href="visual.css" />
 </head>
-<body class="modo-app">
-  <header class="topo topo-app">
-    <div>
-      <h1>App Cantina Riolando</h1>
-      <p>Pedido pelo celular</p>
-    </div>
-  </header>
-
-  <main class="app-shell">
-    <section class="app-instalar">
+  <body class="modo-app">
+    <script>
+      try {
+        if (sessionStorage.getItem('cantinaEntradaSuave') === '1') {
+          sessionStorage.removeItem('cantinaEntradaSuave');
+          document.body.classList.add('entrada-suave');
+        }
+      } catch (_) {}
+    </script>
+    <header class="topo topo-app">
       <div>
-        <strong>Instale no celular</strong>
-        <p>Acesse a cantina mais rapido pela tela inicial.</p>
+        <h1>App Cantina Riolando</h1>
+        <p>Pedido pelo celular</p>
       </div>
-      <button id="installPwaButton" class="btn" type="button" hidden>Instalar</button>
-    </section>
+    </header>
 
-    <section class="app-card-produtos">
-      <h2>Cardapio</h2>
-      <div id="produtos" class="grid-produtos"></div>
-    </section>
+    <main class="app-shell">
+      <section class="app-instalar">
+        <div>
+          <strong>Instale no celular</strong>
+          <p>Acesse a cantina mais rapido pela tela inicial.</p>
+        </div>
+        <button id="installPwaButton" class="btn" type="button" hidden>Instalar</button>
+      </section>
 
-    <aside class="card carrinho app-carrinho">
-      <h2>Meu pedido</h2>
+      <section class="app-card-produtos">
+        <h2>Cardapio</h2>
+        <div id="produtos" class="grid-produtos"><p role="status">Carregando cardápio…</p><noscript>Ative o JavaScript para visualizar os produtos.</noscript></div>
+      </section>
 
-      <label>Nome do aluno</label>
-      <input id="clienteNome" autocomplete="name" placeholder="Ex: Joao Silva" />
+      <aside class="card carrinho app-carrinho">
+        <h2>Meu pedido</h2>
 
-      <label>E-mail institucional</label>
-      <input id="clienteEmail" type="email" autocomplete="email" placeholder="exemplo@aluno.educacao.sp.gov.br" />
+        <label for="clienteNome">Nome do aluno</label>
+        <input id="clienteNome" autocomplete="name" placeholder="Ex: Joao Silva" />
 
-      <div id="itensCarrinho"></div>
+        <label for="clienteEmail">E-mail institucional (opcional)</label>
+        <input id="clienteEmail" type="email" autocomplete="email" placeholder="exemplo@aluno.educacao.sp.gov.br" />
 
-      <h3>Total: <span id="total">R$ 0,00</span></h3>
+        <div id="itensCarrinho"></div>
 
-      <button class="btn principal" onclick="finalizarPedido()">Gerar Pix</button>
-      <button class="btn limpar" onclick="limparCarrinho()">Limpar</button>
+        <h3>Total: <span id="total">R$ 0,00</span></h3>
 
-      <div id="resultadoPedido" class="resultado"></div>
-    </aside>
-  </main>
+        <button class="btn principal" onclick="finalizarPedido()">Gerar Pix</button>
+        <button class="btn limpar" onclick="limparCarrinho()">Limpar</button>
 
-  <button id="resumoCarrinhoApp" class="resumo-carrinho-app" type="button" onclick="abrirCarrinhoApp()">
-    <span id="resumoCarrinhoQtd">0 itens</span>
-    <strong id="resumoCarrinhoTotal">R$ 0,00</strong>
-    <span>Ver pedido</span>
-  </button>
+        <div id="resultadoPedido" class="resultado"></div>
+      </aside>
+    </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="supabaseClient.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+    <button id="resumoCarrinhoApp" class="resumo-carrinho-app" type="button" onclick="abrirCarrinhoApp()">
+      <span id="resumoCarrinhoQtd">0 itens</span>
+      <strong id="resumoCarrinhoTotal">R$ 0,00</strong>
+      <span>Ver pedido</span>
+    </button>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="supabaseClient.js"></script>
+    <script src="app.js"></script>
+  </body>
+  </html>

@@ -3,7 +3,7 @@
 
    Cancela pedidos aguardando pagamento há mais de 5 minutos.
 
-   Variáveis necessárias no Netlify:
+   Variáveis necessárias no servidor:
    - SUPABASE_URL
    - SUPABASE_SERVICE_ROLE_KEY
 ========================================================= */
@@ -20,7 +20,7 @@ exports.handler = async function (event) {
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
       return resposta(500, {
         ok: false,
-        erro: "SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configurados no Netlify."
+        erro: "SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configurados nas variáveis do servidor."
       });
     }
 

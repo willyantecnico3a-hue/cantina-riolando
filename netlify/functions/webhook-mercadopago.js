@@ -18,13 +18,13 @@ exports.handler = async function (event) {
     const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!MP_ACCESS_TOKEN) {
-      return resposta(500, { ok: false, erro: "MP_ACCESS_TOKEN não configurado no Netlify." });
+      return resposta(500, { ok: false, erro: "MP_ACCESS_TOKEN não configurado nas variáveis do servidor." });
     }
 
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
       return resposta(500, {
         ok: false,
-        erro: "SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configurados no Netlify."
+        erro: "SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configurados nas variáveis do servidor."
       });
     }
 

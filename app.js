@@ -12,22 +12,29 @@ let paginaProdutos = 1;
 const CATEGORIAS_PADRAO = ["Todos", "Bebidas", "Lanches", "Bolos", "Doces", "Salgados", "Combos", "Outros"];
 const PRODUTOS_POR_PAGINA = 10;
 
-document.addEventListener("DOMContentLoaded", async function () {
-  prepararPwa();
-  await iniciarTotem();
-});
+async function iniciarPaginaCantina() {
+  try { prepararPwa(); } catch (erro) { console.warn("PWA:", erro); }
+  try { await iniciarTotem(); } catch (erro) {
+    console.error("Falha ao iniciar cardápio:", erro);
+    mostrarFalhaCardapio();
+  }
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", iniciarPaginaCantina, {once:true});
+} else { iniciarPaginaCantina(); }
+
+function mostrarFalhaCardapio() {
+  const area = document.getElementById("produtos");
+  if (area) area.innerHTML = '<div class="erro-box"><h3>Não foi possível carregar o cardápio</h3><p>Confira a conexão com o Supabase e tente novamente.</p><button class="btn" onclick="location.reload()">Tentar novamente</button></div>';
+}
 
 async function iniciarTotem() {
-  const banco = obterBanco();
-
-  if (!banco) {
-    mostrarErroProdutos("Erro: conexão com o Supabase não encontrada. Confira config.js e supabaseClient.js.");
-    return;
-  }
-
-  await verificarTotemPausado();
-  await carregarProdutos();
   renderizarCarrinho();
+  const banco = obterBanco();
+  if (!banco) { mostrarFalhaCardapio(); return; }
+  await verificarTotemPausado();
+  if (!document.getElementById("produtos")) return;
+  await carregarProdutos();
 }
 
 function obterBanco() {
@@ -337,14 +344,7 @@ function normalizarBusca(valor) {
 }
 
 function posicionarCarrinhoApp() {
-  if (detectarCanalVenda() !== "app") return;
-
-  const carrinhoEl = document.querySelector(".app-carrinho");
-  const ancora = document.getElementById("ancoraCarrinhoApp");
-
-  if (carrinhoEl && ancora && carrinhoEl.parentElement !== ancora) {
-    ancora.appendChild(carrinhoEl);
-  }
+  // O carrinho permanece no HTML, fora da área substituída ao atualizar produtos.
 }
 
 function adicionarCarrinho(id) {
@@ -491,8 +491,13 @@ async function finalizarPedido() {
     return;
   }
 
-  if (!clienteNome || !clienteEmail) {
-    alert("Informe nome e e-mail institucional.");
+  if (!clienteNome) {
+    alert("Informe o nome do aluno.");
+    return;
+  }
+
+  if (clienteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
+    alert("Informe um e-mail válido ou deixe o campo vazio.");
     return;
   }
 
@@ -524,7 +529,7 @@ async function finalizarPedido() {
   let dadosPix;
 
   try {
-    respostaPix = await fetch("/.netlify/functions/criar-pix", {
+    respostaPix = await fetch("/api/criar-pix", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -535,7 +540,7 @@ async function finalizarPedido() {
         description: `Pedido ${numero} - Cantina Riolando`,
         descricao: `Pedido ${numero} - Cantina Riolando`,
         cliente_nome: clienteNome,
-        cliente_email: clienteEmail,
+        cliente_email: clienteEmail || null,
         canal_venda: detectarCanalVenda(),
         turno: obterTurnoAtualLocal(),
         itens: itens
@@ -670,6 +675,8 @@ function prepararPwa() {
       botaoInstalar.hidden = false;
     }
   });
+
+  window.addEventListener("resize", posicionarCarrinhoApp);
 
   if (botaoInstalar) {
     botaoInstalar.addEventListener("click", async function () {

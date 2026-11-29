@@ -94,7 +94,7 @@ async function carregarRelatorioConfirmado() {
 
 async function cancelarPedidosExpirados() {
   try {
-    await fetch("/.netlify/functions/cancelar-pedidos-expirados", {
+    await fetch("/api/cancelar-pedidos-expirados", {
       method: "POST"
     });
   } catch (erro) {
