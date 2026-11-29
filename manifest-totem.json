@@ -1,7 +1,7 @@
 {
   "name": "Totem Cantina Riolando",
   "short_name": "Totem",
-  "start_url": "/totem.html",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "fullscreen",
   "background_color": "#f5f7fa",

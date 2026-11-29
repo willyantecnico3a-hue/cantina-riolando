@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v12-clean-next-order";
+const CACHE_VERSION = "cantina-riolando-v13-totem-welcome-idle";
 
 const ARQUIVOS_ESTATICOS = [
   "/",

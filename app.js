@@ -12,12 +12,16 @@ let monitorPagamentoTotem = null;
 let pedidoPagamentoTotemAtual = null;
 let ultimaVerificacaoGateway = 0;
 let pedidoGatewayEmAndamento = null;
+let temporizadorInatividadeTotem = null;
+let monitorInatividadeTotemIniciado = false;
+let pagamentoPixPendenteTotem = false;
 
 const CATEGORIAS_PADRAO = ["Todos", "Bebidas", "Lanches", "Bolos", "Doces", "Salgados", "Combos", "Outros"];
 // No totem, mostrar um catálogo maior evita áreas vazias em telas amplas.
 const PRODUTOS_POR_PAGINA = window.location.pathname.toLowerCase().includes("totem") ? 24 : 10;
 
 async function iniciarPaginaCantina() {
+  iniciarMonitorInatividadeTotem();
   try { prepararPwa(); } catch (erro) { console.warn("PWA:", erro); }
   try {
     await preencherClienteAutenticado();
@@ -27,6 +31,45 @@ async function iniciarPaginaCantina() {
     mostrarFalhaCardapio();
   }
 }
+
+function iniciarMonitorInatividadeTotem() {
+  if (!window.location.pathname.toLowerCase().includes("totem.html") || monitorInatividadeTotemIniciado) return;
+
+  monitorInatividadeTotemIniciado = true;
+  const registrarAtividade = function () {
+    reiniciarTemporizadorInatividadeTotem();
+  };
+
+  ["pointerdown", "click", "keydown", "input", "touchstart"].forEach(function (evento) {
+    document.addEventListener(evento, registrarAtividade, { passive: true });
+  });
+  window.addEventListener("scroll", registrarAtividade, { passive: true });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) registrarAtividade();
+  });
+
+  reiniciarTemporizadorInatividadeTotem();
+}
+
+function reiniciarTemporizadorInatividadeTotem() {
+  if (!monitorInatividadeTotemIniciado) return;
+  if (temporizadorInatividadeTotem) {
+    window.clearTimeout(temporizadorInatividadeTotem);
+    temporizadorInatividadeTotem = null;
+  }
+  if (pagamentoPixPendenteTotem) return;
+
+  temporizadorInatividadeTotem = window.setTimeout(function () {
+    window.location.replace("/index.html");
+  }, 45000);
+}
+
+function definirPixPendenteTotem(pendente) {
+  if (pagamentoPixPendenteTotem === pendente) return;
+  pagamentoPixPendenteTotem = pendente;
+  reiniciarTemporizadorInatividadeTotem();
+}
+
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", iniciarPaginaCantina, {once:true});
 } else { iniciarPaginaCantina(); }
@@ -550,6 +593,9 @@ async function finalizarPedido() {
     return;
   }
 
+  const isTotem = detectarCanalVenda() === "totem";
+  if (isTotem) definirPixPendenteTotem(true);
+
   resultado.innerHTML = `<div class="resultado-pedido pix-box"><h3>Gerando Pix...</h3><p>Aguarde enquanto o QR Code é criado.</p></div>`;
 
   const total = carrinho.reduce(function (soma, item) {
@@ -593,12 +639,14 @@ async function finalizarPedido() {
 
     dadosPix = await respostaPix.json();
   } catch (erroFetch) {
+    if (isTotem) definirPixPendenteTotem(false);
     console.error("Erro ao chamar criar-pix:", erroFetch);
     resultado.innerHTML = `<div class="resultado-pedido erro"><h3>Erro ao gerar Pix</h3><p>Não foi possível chamar a função criar-pix.</p></div>`;
     return;
   }
 
   if (!respostaPix.ok) {
+    if (isTotem) definirPixPendenteTotem(false);
     console.error("Erro retornado por criar-pix:", dadosPix);
     const detalheMercadoPago = dadosPix?.status_detail
       ? `<p><strong>Detalhe Mercado Pago:</strong> ${htmlSeguro(dadosPix.status_detail)}</p>`
@@ -644,6 +692,7 @@ async function finalizarPedido() {
   const numeroPedidoExibicao = pedido?.numero_pedido || numero;
 
   if (!qrCodeBase64 && !qrCodeTexto && !ticketUrl) {
+    if (isTotem) definirPixPendenteTotem(false);
     resultado.innerHTML = `<div class="resultado-pedido erro"><h3>Pix criado, mas QR Code não foi encontrado</h3><p>A função respondeu, mas não enviou QR Code ou copia e cola.</p></div>`;
     return;
   }
@@ -674,7 +723,7 @@ async function finalizarPedido() {
   carrinho = [];
   renderizarCarrinho();
 
-  if (detectarCanalVenda() === "totem") {
+  if (isTotem) {
     mostrarPagamentoTotem({
       pedidoId: pedido?.id,
       numeroPedido: numeroPedidoExibicao,
@@ -689,6 +738,7 @@ async function finalizarPedido() {
 function mostrarPagamentoTotem({ pedidoId, numeroPedido, total, qrCodeBase64, qrCodeUrl, qrCodeTexto }) {
   document.getElementById("pagamentoTotem")?.remove();
   if (monitorPagamentoTotem) window.clearInterval(monitorPagamentoTotem);
+  definirPixPendenteTotem(true);
   pedidoPagamentoTotemAtual = pedidoId || null;
   ultimaVerificacaoGateway = 0;
 
@@ -749,6 +799,8 @@ async function consultarPagamentoTotem(pedidoId) {
       } else if (data && (data.status === "pago" || data.status_pagamento === "approved")) {
         confirmarPagamentoTotem(data.numero_pedido);
         return;
+      } else if (data?.status_pagamento && !["pending", "in_process"].includes(data.status_pagamento)) {
+        definirPixPendenteTotem(false);
       }
     } catch (erro) {
       console.error("Falha ao consultar o pedido no Supabase:", erro);
@@ -779,6 +831,8 @@ async function consultarPagamentoTotem(pedidoId) {
       (resultado.status === "pago" || resultado.status_pagamento === "approved")
     ) {
       confirmarPagamentoTotem(resultado.numero_pedido);
+    } else if (resultado.status_pagamento && !["pending", "in_process"].includes(resultado.status_pagamento)) {
+      definirPixPendenteTotem(false);
     }
   } catch (erro) {
     console.error("Falha ao verificar pagamento no Mercado Pago:", erro);
@@ -793,6 +847,7 @@ function confirmarPagamentoTotem(numeroPedido) {
     monitorPagamentoTotem = null;
   }
   pedidoPagamentoTotemAtual = null;
+  definirPixPendenteTotem(false);
 
   const tela = document.getElementById("pagamentoTotem");
   if (!tela || tela.classList.contains("confirmado")) return;
@@ -837,6 +892,7 @@ function fecharPagamentoTotem() {
     monitorPagamentoTotem = null;
   }
   pedidoPagamentoTotemAtual = null;
+  definirPixPendenteTotem(false);
   document.getElementById("pagamentoTotem")?.remove();
 }
 
