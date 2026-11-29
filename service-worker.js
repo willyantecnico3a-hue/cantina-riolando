@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v10-required-buyer-email";
+const CACHE_VERSION = "cantina-riolando-v11-auto-payment-status";
 
 const ARQUIVOS_ESTATICOS = [
   "/",

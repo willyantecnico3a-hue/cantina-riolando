@@ -9,6 +9,9 @@ let categoriaAtual = "Todos";
 let buscaProdutos = "";
 let paginaProdutos = 1;
 let monitorPagamentoTotem = null;
+let pedidoPagamentoTotemAtual = null;
+let ultimaVerificacaoGateway = 0;
+let pedidoGatewayEmAndamento = null;
 
 const CATEGORIAS_PADRAO = ["Todos", "Bebidas", "Lanches", "Bolos", "Doces", "Salgados", "Combos", "Outros"];
 // No totem, mostrar um catálogo maior evita áreas vazias em telas amplas.
@@ -686,6 +689,8 @@ async function finalizarPedido() {
 function mostrarPagamentoTotem({ pedidoId, numeroPedido, total, qrCodeBase64, qrCodeUrl, qrCodeTexto }) {
   document.getElementById("pagamentoTotem")?.remove();
   if (monitorPagamentoTotem) window.clearInterval(monitorPagamentoTotem);
+  pedidoPagamentoTotemAtual = pedidoId || null;
+  ultimaVerificacaoGateway = 0;
 
   const qrCode = qrCodeBase64
     ? `<img class="pagamento-totem-qr" src="data:image/png;base64,${qrCodeBase64}" alt="QR Code Pix para pagamento">`
@@ -728,19 +733,57 @@ function mostrarPagamentoTotem({ pedidoId, numeroPedido, total, qrCodeBase64, qr
 }
 
 async function consultarPagamentoTotem(pedidoId) {
+  if (!pedidoId || pedidoPagamentoTotemAtual !== pedidoId) return;
+
   const banco = obterBanco();
-  if (!banco || !pedidoId) return;
+  if (banco) {
+    try {
+      const { data, error } = await banco
+        .from("pedidos")
+        .select("numero_pedido, status, status_pagamento")
+        .eq("id", pedidoId)
+        .maybeSingle();
 
-  const { data, error } = await banco
-    .from("pedidos")
-    .select("numero_pedido, status, status_pagamento")
-    .eq("id", pedidoId)
-    .maybeSingle();
+      if (error) {
+        console.error("Erro ao consultar o pedido no Supabase:", error);
+      } else if (data && (data.status === "pago" || data.status_pagamento === "approved")) {
+        confirmarPagamentoTotem(data.numero_pedido);
+        return;
+      }
+    } catch (erro) {
+      console.error("Falha ao consultar o pedido no Supabase:", erro);
+    }
+  }
 
-  if (error || !data) return;
+  const agora = Date.now();
+  if (pedidoGatewayEmAndamento === pedidoId || agora - ultimaVerificacaoGateway < 10000) return;
 
-  if (data.status === "pago" || data.status_pagamento === "approved") {
-    confirmarPagamentoTotem(data.numero_pedido);
+  ultimaVerificacaoGateway = agora;
+  pedidoGatewayEmAndamento = pedidoId;
+
+  try {
+    const resposta = await fetch("/api/verificar-pagamento", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pedido_id: pedidoId })
+    });
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      console.error("Erro ao verificar pagamento no Mercado Pago:", resultado);
+      return;
+    }
+
+    if (
+      pedidoPagamentoTotemAtual === pedidoId &&
+      (resultado.status === "pago" || resultado.status_pagamento === "approved")
+    ) {
+      confirmarPagamentoTotem(resultado.numero_pedido);
+    }
+  } catch (erro) {
+    console.error("Falha ao verificar pagamento no Mercado Pago:", erro);
+  } finally {
+    if (pedidoGatewayEmAndamento === pedidoId) pedidoGatewayEmAndamento = null;
   }
 }
 
@@ -749,6 +792,7 @@ function confirmarPagamentoTotem(numeroPedido) {
     window.clearInterval(monitorPagamentoTotem);
     monitorPagamentoTotem = null;
   }
+  pedidoPagamentoTotemAtual = null;
 
   const tela = document.getElementById("pagamentoTotem");
   if (!tela || tela.classList.contains("confirmado")) return;
@@ -768,6 +812,7 @@ function fecharPagamentoTotem() {
     window.clearInterval(monitorPagamentoTotem);
     monitorPagamentoTotem = null;
   }
+  pedidoPagamentoTotemAtual = null;
   document.getElementById("pagamentoTotem")?.remove();
 }
 
