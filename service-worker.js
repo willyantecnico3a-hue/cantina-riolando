@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v9-vercel-api";
+const CACHE_VERSION = "cantina-riolando-v10-required-buyer-email";
 
 const ARQUIVOS_ESTATICOS = [
   "/",
