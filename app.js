@@ -532,8 +532,13 @@ async function finalizarPedido() {
     return;
   }
 
-  if (clienteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
-    alert("Informe um e-mail válido ou deixe o campo vazio.");
+  if (!clienteEmail) {
+    alert("Informe o e-mail do comprador.");
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
+    alert("Informe um e-mail válido.");
     return;
   }
 
@@ -576,7 +581,7 @@ async function finalizarPedido() {
         description: `Pedido ${numero} - Cantina Riolando`,
         descricao: `Pedido ${numero} - Cantina Riolando`,
         cliente_nome: clienteNome,
-        cliente_email: clienteEmail || null,
+        cliente_email: clienteEmail,
         canal_venda: detectarCanalVenda(),
         turno: obterTurnoAtualLocal(),
         itens: itens

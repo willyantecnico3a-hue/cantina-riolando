@@ -62,13 +62,12 @@ exports.handler = async function (event) {
       });
     }
 
-    if (clienteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
-      return resposta(400, { ok: false, error: "E-mail invalido." });
+    if (!clienteEmail) {
+      return resposta(400, { ok: false, error: "E-mail do comprador obrigatorio." });
     }
 
-    const emailPagamento = clienteEmail || normalizarEmail(process.env.MP_FALLBACK_EMAIL);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPagamento)) {
-      return resposta(503, { ok: false, error: "Configure MP_FALLBACK_EMAIL no Netlify para permitir Pix sem e-mail do aluno." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail)) {
+      return resposta(400, { ok: false, error: "E-mail invalido." });
     }
 
     if (itens.length === 0) {
@@ -123,7 +122,7 @@ exports.handler = async function (event) {
       total,
       descricao,
       clienteNome,
-      clienteEmail: emailPagamento,
+      clienteEmail,
       expiresAt,
       notificationUrl: montarNotificationUrl(event)
     });
