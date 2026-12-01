@@ -21,6 +21,7 @@ const CATEGORIAS_PADRAO = ["Todos", "Bebidas", "Lanches", "Bolos", "Doces", "Sal
 const PRODUTOS_POR_PAGINA = window.location.pathname.toLowerCase().includes("totem") ? 24 : 10;
 
 async function iniciarPaginaCantina() {
+  inicializarTecladoTotem();
   iniciarMonitorInatividadeTotem();
   try { prepararPwa(); } catch (erro) { console.warn("PWA:", erro); }
   try {
@@ -77,6 +78,214 @@ if (document.readyState === "loading") {
 function mostrarFalhaCardapio() {
   const area = document.getElementById("produtos");
   if (area) area.innerHTML = '<div class="erro-box"><h3>Não foi possível carregar o cardápio</h3><p>Confira a conexão com o Supabase e tente novamente.</p><button class="btn" onclick="location.reload()">Tentar novamente</button></div>';
+}
+
+function inicializarTecladoTotem() {
+  if (!window.location.pathname.toLowerCase().includes("totem.html")) return;
+  if (document.getElementById("tecladoTotem")) return;
+
+  const teclado = document.createElement("section");
+  teclado.id = "tecladoTotem";
+  teclado.className = "teclado-totem";
+  teclado.setAttribute("aria-label", "Teclado na tela");
+  teclado.setAttribute("aria-hidden", "true");
+  teclado.innerHTML = `
+    <div class="teclado-totem-cabecalho">
+      <span id="tecladoTotemTitulo">Digite aqui</span>
+      <button type="button" class="teclado-totem-fechar" data-tecla="fechar" aria-label="Fechar teclado">Concluir</button>
+    </div>
+    <div class="teclado-totem-teclas" id="tecladoTotemTeclas"></div>
+  `;
+  document.body.appendChild(teclado);
+
+  let campoAtivo = null;
+  let modoNumerico = false;
+  let campoEmail = false;
+  let maiusculas = false;
+
+  const layouts = {
+    letras: [
+      ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+      ["Z", "X", "C", "V", "B", "N", "M"]
+    ],
+    numeros: [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["@", ".", "-", "_", "/", ":", ";", "?", "!", "#"],
+      ["+", "*", "=", "(", ")", "$", "&", "%"]
+    ]
+  };
+
+  function definirCampoAtivo(campo) {
+    campoAtivo = campo;
+    document.querySelectorAll(".teclado-totem-campo-ativo").forEach(function (elemento) {
+      elemento.classList.remove("teclado-totem-campo-ativo");
+    });
+    campo.classList.add("teclado-totem-campo-ativo");
+    campo.inputMode = "none";
+    campo.setAttribute("inputmode", "none");
+    document.getElementById("tecladoTotemTitulo").textContent =
+      campo.id === "clienteEmail" ? "Digite o e-mail" :
+      campo.id === "clienteNome" ? "Digite o nome" :
+      "Buscar produto";
+    campoEmail = campo.id === "clienteEmail";
+    modoNumerico = false;
+    renderizarTeclas();
+    teclado.classList.add("aberto");
+    teclado.setAttribute("aria-hidden", "false");
+  }
+
+  function fecharTeclado() {
+    teclado.classList.remove("aberto");
+    teclado.setAttribute("aria-hidden", "true");
+    if (campoAtivo) campoAtivo.blur();
+    campoAtivo = null;
+  }
+
+  function inserirTexto(texto) {
+    if (!campoAtivo) return;
+    if (campoAtivo.type === "email") {
+      campoAtivo.value += texto;
+      campoAtivo.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    const inicio = typeof campoAtivo.selectionStart === "number" ? campoAtivo.selectionStart : campoAtivo.value.length;
+    const fim = typeof campoAtivo.selectionEnd === "number" ? campoAtivo.selectionEnd : inicio;
+    campoAtivo.setRangeText(texto, inicio, fim, "end");
+    campoAtivo.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function apagarTexto() {
+    if (!campoAtivo) return;
+    if (campoAtivo.type === "email") {
+      campoAtivo.value = campoAtivo.value.slice(0, -1);
+      campoAtivo.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    let inicio = typeof campoAtivo.selectionStart === "number" ? campoAtivo.selectionStart : campoAtivo.value.length;
+    let fim = typeof campoAtivo.selectionEnd === "number" ? campoAtivo.selectionEnd : inicio;
+    if (inicio === fim && inicio > 0) inicio--;
+    campoAtivo.setRangeText("", inicio, fim, "end");
+    campoAtivo.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function renderizarTeclas() {
+    const area = document.getElementById("tecladoTotemTeclas");
+    area.innerHTML = "";
+    const linhas = modoNumerico ? layouts.numeros : layouts.letras;
+
+    linhas.forEach(function (linha, indiceLinha) {
+      const linhaElemento = document.createElement("div");
+      linhaElemento.className = "teclado-totem-linha";
+      if (indiceLinha === 1) linhaElemento.classList.add("teclado-totem-linha-centro");
+
+      linha.forEach(function (caractere) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "teclado-totem-tecla";
+        const valorTecla = modoNumerico
+          ? caractere
+          : (maiusculas ? caractere.toLocaleUpperCase("pt-BR") : caractere.toLocaleLowerCase("pt-BR"));
+        botao.dataset.tecla = valorTecla;
+        botao.textContent = valorTecla;
+        linhaElemento.appendChild(botao);
+      });
+
+      if (indiceLinha === 2) {
+        const botaoShift = document.createElement("button");
+        botaoShift.type = "button";
+        botaoShift.className = "teclado-totem-tecla teclado-totem-especial";
+        botaoShift.dataset.tecla = "shift";
+        botaoShift.textContent = maiusculas ? "ABC" : "abc";
+        linhaElemento.insertBefore(botaoShift, linhaElemento.firstChild);
+
+        const botaoApagar = document.createElement("button");
+        botaoApagar.type = "button";
+        botaoApagar.className = "teclado-totem-tecla teclado-totem-especial";
+        botaoApagar.dataset.tecla = "apagar";
+        botaoApagar.textContent = "Apagar";
+        linhaElemento.appendChild(botaoApagar);
+      }
+      area.appendChild(linhaElemento);
+    });
+
+    const linhaFinal = document.createElement("div");
+    linhaFinal.className = "teclado-totem-linha teclado-totem-linha-final";
+
+    const botaoNumeros = document.createElement("button");
+    botaoNumeros.type = "button";
+    botaoNumeros.className = "teclado-totem-tecla teclado-totem-especial";
+    botaoNumeros.dataset.tecla = "numeros";
+    botaoNumeros.textContent = modoNumerico ? "ABC" : "?123";
+    linhaFinal.appendChild(botaoNumeros);
+
+    if (campoEmail && !modoNumerico) {
+      ["@", ".", "-", "_"].forEach(function (caractere) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "teclado-totem-tecla teclado-totem-especial teclado-totem-email";
+        botao.dataset.tecla = caractere;
+        botao.textContent = caractere;
+        linhaFinal.appendChild(botao);
+      });
+    }
+
+    const botaoEspaco = document.createElement("button");
+    botaoEspaco.type = "button";
+    botaoEspaco.className = "teclado-totem-tecla teclado-totem-espaco";
+    botaoEspaco.dataset.tecla = " ";
+    botaoEspaco.textContent = "Espaço";
+    linhaFinal.appendChild(botaoEspaco);
+
+    const botaoConcluir = document.createElement("button");
+    botaoConcluir.type = "button";
+    botaoConcluir.className = "teclado-totem-tecla teclado-totem-concluir";
+    botaoConcluir.dataset.tecla = "fechar";
+    botaoConcluir.textContent = "Concluir";
+    linhaFinal.appendChild(botaoConcluir);
+    area.appendChild(linhaFinal);
+  }
+
+  teclado.addEventListener("pointerdown", function (evento) {
+    const tecla = evento.target.closest("[data-tecla]");
+    if (!tecla) return;
+    evento.preventDefault();
+
+    const valor = tecla.dataset.tecla;
+    if (valor === "fechar") fecharTeclado();
+    else if (valor === "apagar") apagarTexto();
+    else if (valor === "shift") {
+      maiusculas = !maiusculas;
+      renderizarTeclas();
+    } else if (valor === "numeros") {
+      modoNumerico = !modoNumerico;
+      renderizarTeclas();
+    } else inserirTexto(valor);
+  });
+
+  document.addEventListener("focusin", function (evento) {
+    const campo = evento.target;
+    if (campo.matches("#clienteNome, #clienteEmail, #buscaProdutos")) {
+      definirCampoAtivo(campo);
+    }
+  });
+
+  document.addEventListener("pointerdown", function (evento) {
+    const campo = evento.target.closest("#clienteNome, #clienteEmail, #buscaProdutos");
+    if (!campo) return;
+    evento.preventDefault();
+    campo.focus();
+  });
+
+  window.fecharTecladoTotem = fecharTeclado;
+
+  ["clienteNome", "clienteEmail"].forEach(function (id) {
+    const campo = document.getElementById(id);
+    if (campo) {
+      campo.inputMode = "none";
+      campo.setAttribute("inputmode", "none");
+    }
+  });
 }
 
 async function preencherClienteAutenticado() {
@@ -324,6 +533,8 @@ function renderizarProdutos() {
   produtosPagina.forEach(function (produto) {
     const estoque = Number(produto.estoque || 0);
     const semEstoque = estoque <= 0;
+    const descricaoProduto = String(produto.descricao || "Produto da Pizza Run")
+      .replace(/Cantina Riolando/gi, "Pizza Run");
     const botaoAdicionar = detectarCanalVenda() === "app"
       ? `<button class="btn-produto" aria-label="Adicionar ${htmlSeguro(produto.nome || "produto")} ao pedido" onclick="adicionarCarrinho('${produto.id}')">+</button>`
       : `<button class="btn-produto" onclick="adicionarCarrinho('${produto.id}')">Adicionar</button>`;
@@ -333,14 +544,14 @@ function renderizarProdutos() {
 
     div.innerHTML = `
       <div class="produto-imagem-box">
-        <img src="${htmlSeguro(produto.imagem_url || "https://placehold.co/500x350?text=Cantina+Riolando")}" alt="${htmlSeguro(produto.nome || "Produto")}" loading="lazy">
+        <img src="${htmlSeguro(produto.imagem_url || "https://placehold.co/500x350?text=Pizza+Run")}" alt="${htmlSeguro(produto.nome || "Produto")}" loading="lazy">
         ${semEstoque ? `<span class="selo-esgotado">Acabou</span>` : `<span class="selo-disponivel">Disponível</span>`}
       </div>
 
       <div class="produto-info">
         <span class="produto-categoria">${htmlSeguro(normalizarCategoria(produto.categoria))}</span>
         <h3>${htmlSeguro(produto.nome || "Produto")}</h3>
-        <p class="produto-descricao">${htmlSeguro(produto.descricao || "Produto da Cantina Riolando")}</p>
+        <p class="produto-descricao">${htmlSeguro(descricaoProduto)}</p>
 
         <div class="produto-rodape">
           <div>

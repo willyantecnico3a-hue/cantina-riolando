@@ -23,9 +23,9 @@ html{scroll-padding-top:16px} body{font-family:system-ui,-apple-system,BlinkMacS
 @media(max-width:760px){.app-shell{grid-template-columns:minmax(0,1fr)}}
 
 /* Tela de boas-vindas */
-.inicio-aluno .home-painel{width:min(540px,100%);text-align:center;padding:clamp(24px,5vw,48px)}
+.inicio-aluno .home-painel{width:min(702px,100%);text-align:center;padding:clamp(24px,5vw,48px)}
 .inicio-aluno .home-etiqueta{flex-direction:column;justify-content:center;gap:12px;color:var(--azul)}
-.inicio-aluno .home-etiqueta:before{width:84px;height:84px}
+.inicio-aluno .home-etiqueta:before{width:126px;height:126px}
 .inicio-aluno .home-painel h1{font-size:clamp(1.85rem,5vw,2.75rem);line-height:1.13;margin:22px 0 16px}
 .inicio-aluno .home-texto{margin:0 auto;max-width:36ch}
 .inicio-aluno .home-acoes{margin:32px 0 12px}
@@ -37,11 +37,502 @@ html{scroll-padding-top:16px} body{font-family:system-ui,-apple-system,BlinkMacS
 
 /* Tela inicial integrada ao fundo, sem contorno de cartão. */
 /* Painel inicial branco com borda, sem degradê. */
-.home-cantina.inicio-aluno {background:#f1f5f8;padding:clamp(16px,4vw,40px);}
+.home-cantina.inicio-aluno {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  isolation: isolate;
+  background: #f1f5f8;
+  padding: clamp(16px,4vw,40px);
+}
 .inicio-aluno .home-painel {background:#fff;border:1px solid #dbe5ed;border-top:5px solid #0f4c81;border-radius:24px;box-shadow:none;padding:clamp(24px,5vw,48px);}
+.inicio-aluno .home-painel,
+.home-instituicao,
+.home-creditos { position: relative; z-index: 1; }
 /* Transição de navegação sem afetar os demais links. */
 .pagina-inicial .inicio-aluno {transition:opacity 360ms ease;}
 .pagina-inicial.saindo .inicio-aluno {opacity:0;pointer-events:none;}
 body.modo-app.entrada-suave {animation:entradaCardapio 420ms ease both;}
 @keyframes entradaCardapio {from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.pagina-inicial .inicio-aluno{transition:none}body.modo-app.entrada-suave{animation:none}}
+
+.inicio-aluno .home-etiqueta:before {
+  border-radius: 50%;
+  background-image: url("logos/logo-pizzaria.jpg");
+  box-shadow: 0 0 0 4px #fff, 0 0 0 7px #dc2626, 0 8px 24px #991b1b40;
+  animation: logoBoasVindas .7s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.home-instituicao {
+  width: min(1100px, 100%);
+  margin: 0 auto 16px;
+  text-align: center;
+}
+
+.home-instituicao p,
+.home-instituicao h2 {
+  margin: 0;
+  color: #173e63;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+
+.home-instituicao p { font-size: clamp(1.05rem, 2.4vw, 1.45rem); }
+.home-instituicao h2 { margin-top: 4px; font-size: clamp(.78rem, 1.7vw, 1rem); }
+
+.home-parceiros {
+  margin: 24px 0 20px;
+}
+
+.home-parceiros-titulo {
+  margin: 0 0 10px;
+  color: #526779;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.home-logos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-logos .logo-clube-campo { background: #27834a; }
+
+.home-logos li {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 120px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #e4eaf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 16px #173e6310;
+  animation: logoBoasVindas .65s cubic-bezier(.2,.8,.2,1) both;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.home-logos li:nth-child(1) { animation-delay: .12s; }
+.home-logos li:nth-child(2) { animation-delay: .24s; }
+.home-logos li:nth-child(3) { animation-delay: .36s; }
+.home-logos li:nth-child(4) { animation-delay: .48s; }
+.home-logos li:nth-child(5) { animation-delay: .60s; }
+.home-logos li:nth-child(6) { animation-delay: .72s; }
+
+.home-logos li:after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, #ffffffb8 48%, transparent 70%);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-120%);
+  animation: brilhoLogo 1.1s ease-out .65s both;
+}
+
+.home-logos li:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 26px #173e6324;
+}
+
+.home-logos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 221px;
+  max-height: 96px;
+  object-fit: contain;
+  padding: 12px;
+}
+
+.nomes-alunos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  width: min(1000px, 100%);
+  margin: 24px auto;
+  padding: 0;
+  list-style: none;
+}
+
+.nomes-alunos li {
+  color: #6b7785;
+  font-size: .8rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: nomeAlunoPasseio var(--duracao-nome, 6s) ease-in-out var(--atraso-nome, 0s) infinite alternate;
+}
+
+.nomes-alunos.nomes-alunos-flutuantes {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: auto;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.nomes-alunos-flutuantes li {
+  position: absolute;
+  width: 230px;
+  text-align: left;
+  text-shadow: 0 1px 5px #fff;
+}
+
+.home-creditos {
+  display: grid;
+  gap: 20px;
+  width: min(1100px, 100%);
+  margin: 8px auto 0;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid #dbe5ed;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 24px #173e6310;
+}
+
+.home-equipes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.home-equipes h2 {
+  margin: 0 0 10px;
+  color: #0f4c81;
+  font-size: 1rem;
+}
+
+.home-equipes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: #34475a;
+  font-size: .9rem;
+}
+
+.home-gestao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 28px;
+  padding-top: 14px;
+  border-top: 1px solid #dbe5ed;
+  color: #34475a;
+}
+
+.home-gestao p { margin: 0; }
+
+.home-desenvolvedora {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  overflow: hidden;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: #080b14;
+  color: #fff;
+  text-align: left;
+}
+
+.home-desenvolvedora > div { min-width: 0; }
+
+.home-desenvolvedora p,
+.home-desenvolvedora h2,
+.home-desenvolvedora span { margin: 0; }
+
+.home-desenvolvedora p {
+  color: #b7c8dc;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+
+.home-desenvolvedora h2 {
+  margin: 4px 0;
+  background: linear-gradient(90deg, #a855f7, #22d3ee);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-weight: 1000;
+  letter-spacing: .12em;
+}
+
+.home-desenvolvedora span { color: #b9c5d6; font-size: .85rem; }
+
+.home-desenvolvedora img {
+  width: auto;
+  height: 160px;
+  max-width: 130px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+@keyframes nomeAlunoPasseio {
+  from {
+    color: #c9771b;
+    font-size: .76rem;
+    opacity: .76;
+    transform: translate(0, 0) scale(.9);
+  }
+  to {
+    color: #3e2418;
+    font-size: .98rem;
+    opacity: 1;
+    transform: translate(var(--movimento-x, 0), var(--movimento-y, 0)) scale(1.08);
+  }
+}
+
+@keyframes logoBoasVindas {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes nomeAlunoEmTela {
+  from {
+    color: #c9771b;
+    font-size: .76rem;
+    opacity: .76;
+    transform: translateY(-4px);
+  }
+  to {
+    color: #3e2418;
+    font-size: .98rem;
+    opacity: 1;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes brilhoLogo {
+  to { transform: translateX(120%); }
+}
+
+@media (max-width: 1019px) {
+  .nomes-alunos li { animation-name: nomeAlunoEmTela; }
+}
+
+@media (max-width: 420px) {
+  .home-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .home-logos li { min-height: 101px; border-radius: 11px; }
+  .home-logos img { max-height: 86px; padding: 9px; }
+}
+
+@media (max-width: 620px) {
+  .home-equipes { grid-template-columns: 1fr; gap: 16px; }
+  .home-desenvolvedora { gap: 12px; padding: 14px; }
+  .home-desenvolvedora img { height: 120px; max-width: 100px; }
+  .home-desenvolvedora h2 { font-size: clamp(1.3rem, 7vw, 2rem); letter-spacing: .08em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inicio-aluno .home-etiqueta:before,
+  .home-logos li,
+  .home-logos li:after,
+  .nomes-alunos li {
+    animation: none;
+  }
+
+  .home-logos li { transition: none; }
+}
+
+:root {
+  --marca-creme: #fff7e8;
+  --marca-marrom: #48291e;
+  --marca-laranja: #ed8b16;
+  --marca-vermelho: #d52b32;
+  --marca-verde: #27834a;
+}
+
+.home-cantina.inicio-aluno {
+  background:
+    radial-gradient(ellipse at 12% 12%, #f5b54d50, transparent 38%),
+    radial-gradient(ellipse at 92% 18%, #cf323222, transparent 36%),
+    radial-gradient(ellipse at 52% 100%, #31834a20, transparent 42%),
+    var(--marca-creme);
+}
+
+.inicio-aluno .home-painel {
+  border-color: #f0c77e;
+  border-top-color: var(--marca-vermelho);
+  background: #fff;
+  box-shadow: 0 18px 55px #69300d1a, 0 0 28px #ed8b161c;
+  color: var(--marca-marrom);
+}
+
+.inicio-aluno .home-etiqueta { color: var(--marca-verde); }
+
+.inicio-aluno .home-etiqueta:before {
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 7px var(--marca-vermelho),
+    0 0 0 10px var(--marca-laranja),
+    0 8px 26px #69300d36;
+}
+
+.home-instituicao p,
+.inicio-aluno .home-painel h1 {
+  color: var(--marca-marrom);
+  text-shadow: 0 1px 0 #fff;
+}
+
+.home-instituicao h2,
+.home-parceiros-titulo { color: #347b43; }
+.inicio-aluno .home-texto { color: #68564b; }
+.inicio-aluno .inicio-legenda { color: #786357; }
+
+.inicio-aluno .home-acoes .btn {
+  border: 1px solid #ad1d28;
+  background: linear-gradient(105deg, #b91f2a, #e34832 55%, #d67218);
+  box-shadow: 0 8px 24px #c3323040;
+  color: #fff;
+}
+
+.inicio-aluno .home-acoes .btn:hover {
+  box-shadow: 0 10px 30px #c3323066, 0 0 18px #ed8b1644;
+}
+
+.inicio-aluno .home-links { border-top-color: #edd7b0; }
+.inicio-aluno .home-links a {
+  background: #fff5e3;
+  color: #69412c;
+}
+.inicio-aluno .home-links a:hover { background: #fce4bf; color: #a9272e; }
+
+.home-logos li {
+  border-color: #ead9bd;
+  background: #fff;
+  box-shadow: 0 5px 18px #78441418;
+}
+
+.home-logos li:hover {
+  box-shadow: 0 12px 28px #ed8b1638, 0 0 16px #d52b3222;
+}
+
+.home-logos li:nth-child(5),
+.home-logos li:nth-child(6) { min-height: 156px; }
+
+.home-logos li:nth-child(5) img,
+.home-logos li:nth-child(6) img { max-height: 125px; }
+
+.home-creditos {
+  border-color: #efd8b4;
+  background: #fff;
+  box-shadow: 0 12px 34px #69300d18, 0 0 26px #ed8b1612;
+  color: #493329;
+}
+
+.home-equipes h2 { color: #a9272e; }
+.home-equipes ul,
+.home-gestao { color: #59463b; }
+.home-gestao { border-top-color: #edd7b0; }
+.home-desenvolvedora {
+  border: 1px solid #edd7b0;
+  background: #fff;
+  box-shadow: 0 0 24px #ed8b161c;
+}
+.home-desenvolvedora p,
+.home-desenvolvedora span { color: #705c50; }
+.home-desenvolvedora img { padding: 5px; background: #fff; }
+
+.modo-totem {
+  --azul-riolando: #aa2e25;
+  --azul-claro: #fff0d6;
+  --verde: #27834a;
+  --vermelho: #d52b32;
+  --cinza-bg: #fff7e8;
+  --cinza-borda: #efd7b0;
+  --texto: #48291e;
+  --sombra: 0 8px 24px rgba(104, 48, 17, .12);
+  background:
+    radial-gradient(ellipse at 8% 8%, #f5b54d35, transparent 34%),
+    radial-gradient(ellipse at 94% 10%, #cf32321a, transparent 32%),
+    var(--marca-creme);
+  color: #111827;
+}
+
+.modo-totem .topo-totem {
+  border-bottom: 4px solid var(--marca-verde);
+  background: linear-gradient(105deg, #a91f2b, #d93430 54%, #ec8618);
+  color: #fff;
+}
+
+.modo-totem .topo-totem h1 { color: #fff; }
+.modo-totem .topo-totem p { color: #fff0d6; }
+
+.modo-totem .painel-produtos-totem,
+.modo-totem .carrinho-totem {
+  border: 1px solid #edca92;
+  border-top: 5px solid var(--marca-laranja);
+  background: #fff;
+  box-shadow: 0 12px 34px #69300d1c, 0 0 20px #ed8b1614;
+}
+
+.modo-totem .topo-produtos-totem h3,
+.modo-totem .painel-produtos-totem h2,
+.modo-totem .carrinho-totem h2 { color: #713020; }
+
+.modo-totem .topo-produtos-totem p { color: #475569; }
+.modo-totem .categoria-chip { border-color: #efcf9d; color: #74351e; }
+.modo-totem .categoria-chip.ativa {
+  border-color: #c26312;
+  background: linear-gradient(120deg, #d26b13, #f09b27);
+  color: #fff;
+  box-shadow: 0 5px 14px #d8761d40;
+}
+
+.modo-totem .categoria-chip.ativa small { color: #fff4dc; }
+.modo-totem .btn-atualizar { background: #fff0d6; color: #803c1f; }
+.modo-totem .busca-produtos:focus { border-color: var(--marca-laranja); box-shadow: 0 0 0 3px #ed8b1633; }
+.modo-totem .pagina-produtos-btn.ativa { border-color: #d26b13; background: #e1801d; color: #fff; }
+.modo-totem .preco { color: #be2c31; }
+
+.modo-totem .btn-produto:not(.esgotado),
+.modo-totem .carrinho-totem .btn.principal {
+  background: linear-gradient(110deg, #b91f2a, #e34832);
+  box-shadow: 0 5px 14px #c3323040;
+  color: #fff;
+}
+
+.modo-totem .btn-produto:not(.esgotado):hover,
+.modo-totem .carrinho-totem .btn.principal:hover {
+  background: linear-gradient(110deg, #971923, #c82f2e);
+  box-shadow: 0 7px 18px #c3323060;
+}
+
+.modo-totem .controle-qtd button {
+  background: linear-gradient(135deg, #27834a, #409e59);
+}
+
+.modo-totem .carrinho-totem > h3 {
+  border-left: 4px solid var(--marca-verde);
+  background: linear-gradient(100deg, #fff1d2, #fce4c5);
+  color: #55321f;
+}
+
+.modo-totem .teclado-totem-fechar {
+  background: linear-gradient(110deg, #c65014, #e37d19);
+}
+
+.modo-totem .teclado-totem-concluir {
+  background: linear-gradient(110deg, #27834a, #409e59);
+  box-shadow: 0 2px 0 #176133;
+}
+
+.modo-totem .teclado-totem-campo-ativo {
+  border-color: var(--marca-laranja);
+  outline-color: #ed8b1638;
+}

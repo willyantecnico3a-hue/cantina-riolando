@@ -411,6 +411,104 @@ textarea {
   touch-action: manipulation;
 }
 
+.modo-totem .teclado-totem {
+  position: fixed;
+  z-index: 9999;
+  left: 50%;
+  bottom: 12px;
+  width: min(760px, calc(100vw - 24px));
+  transform: translate(-50%, calc(100% + 30px));
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  padding: 10px;
+  background: rgba(241, 245, 249, .98);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, .28);
+  transition: transform .18s ease;
+  user-select: none;
+}
+
+.modo-totem .teclado-totem.aberto {
+  transform: translate(-50%, 0);
+}
+
+.modo-totem .teclado-totem-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 4px 8px 10px;
+  color: #334155;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.modo-totem .teclado-totem-fechar {
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 16px;
+  background: var(--azul-riolando, #0f4c81);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.modo-totem .teclado-totem-teclas,
+.modo-totem .teclado-totem-linha {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.modo-totem .teclado-totem-linha {
+  flex-direction: row;
+  justify-content: center;
+}
+
+.modo-totem .teclado-totem-tecla {
+  flex: 1 1 0;
+  min-width: 48px;
+  min-height: 52px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 2px 0 #94a3b8;
+  font-size: 17px;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+
+.modo-totem .teclado-totem-tecla:active {
+  transform: translateY(2px);
+  box-shadow: none;
+  background: #dbeafe;
+}
+
+.modo-totem .teclado-totem-especial {
+  flex: 1.45 1 0;
+  background: #e2e8f0;
+  font-size: 14px;
+}
+
+.modo-totem .teclado-totem-espaco {
+  flex: 5 1 0;
+}
+
+.modo-totem .teclado-totem-concluir {
+  flex: 1.8 1 0;
+  border: 0;
+  background: #16a34a;
+  color: #fff;
+  box-shadow: 0 2px 0 #166534;
+}
+
+.modo-totem .teclado-totem-campo-ativo {
+  outline: 3px solid rgba(37, 99, 235, .22);
+  border-color: #2563eb;
+  background-color: #fff;
+}
+
 .modo-totem .layout-totem {
   grid-template-columns: minmax(0, 1fr) 420px;
   gap: 24px;
@@ -456,6 +554,14 @@ textarea {
   position: sticky;
   top: 18px;
   align-self: start;
+}
+
+.modo-totem .topo-totem .logo-pizza-run {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 /* Catálogo em tela cheia: pensado para telas grandes de autoatendimento. */

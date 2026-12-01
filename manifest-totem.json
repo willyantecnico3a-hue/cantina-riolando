@@ -1,12 +1,12 @@
 {
-  "name": "Totem Cantina Riolando",
-  "short_name": "Totem",
+  "name": "Totem Pizza Run",
+  "short_name": "Pizza Run",
   "start_url": "/index.html",
   "scope": "/",
   "display": "fullscreen",
-  "background_color": "#f5f7fa",
-  "theme_color": "#0f4c81",
-  "description": "Totem de autoatendimento da Cantina Riolando.",
+  "background_color": "#fff7e8",
+  "theme_color": "#d52b32",
+  "description": "Totem de autoatendimento Pizza Run.",
   "icons": [
     {
       "src": "/icons/icon-192.svg",

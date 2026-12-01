@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v13-totem-welcome-idle";
+const CACHE_VERSION = "cantina-riolando-v18-food-palette";
 
 const ARQUIVOS_ESTATICOS = [
   "/",
@@ -15,7 +15,15 @@ const ARQUIVOS_ESTATICOS = [
   "/manifest-app.json",
   "/manifest-totem.json",
   "/icons/icon-192.svg",
-  "/icons/icon-512.svg"
+  "/icons/icon-512.svg",
+  "/logos/logo-fabricas.png",
+  "/logos/logo-ure-sp.png",
+  "/logos/logo-tecnoserv.jpeg",
+  "/logos/logo-clube-campo.png",
+  "/logos/logo-clubao.png",
+  "/logos/logo-riolando.jpg",
+  "/logos/logo-pizzaria.jpg",
+  "/logos/logo-cybernova.jpg"
 ];
 
 self.addEventListener("install", function (event) {
