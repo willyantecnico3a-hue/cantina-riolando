@@ -13,6 +13,10 @@
 
 let canalPedidosBalcao = null;
 let timerAtualizacaoBalcao = null;
+let intervaloAtualizacaoBalcao = null;
+let pedidosBalcaoCarregados = [];
+let filtroPedidosBalcao = "todos";
+let ordemPedidosBalcao = "recentes";
 
 document.addEventListener("DOMContentLoaded", iniciarBalcao);
 
@@ -34,6 +38,7 @@ async function iniciarBalcao() {
 
   await cancelarPedidosExpirados();
   await carregarPedidos();
+  iniciarAtualizacaoPeriodicaBalcao();
   ouvirPedidosTempoReal();
 }
 
@@ -70,8 +75,6 @@ async function carregarPedidos() {
     return;
   }
 
-  area.innerHTML = "<p>Carregando pedidos...</p>";
-
   const { data, error } = await banco
     .from("pedidos")
     .select("*, itens_pedido(*)")
@@ -95,7 +98,8 @@ async function carregarPedidos() {
 
   const pedidos = data || [];
   await sincronizarPedidosComPixAprovado(banco, pedidos);
-  renderizarPedidos(pedidos);
+  pedidosBalcaoCarregados = pedidos;
+  renderizarPedidos();
 }
 
 // Recupera pedidos aprovados pelo gateway caso uma notificação tenha atualizado
@@ -121,21 +125,37 @@ async function sincronizarPedidosComPixAprovado(banco, pedidos) {
   }));
 }
 
-function renderizarPedidos(pedidos) {
+function renderizarPedidos() {
   const area = document.getElementById("pedidosBalcao");
   if (!area) return;
+
+  const pedidos = pedidosBalcaoCarregados || [];
+  const pedidosVisiveis = obterPedidosVisiveis(pedidos);
+  const aguardandoPagamento = contarPedidosAguardandoPagamento(pedidos);
 
   area.innerHTML = "";
 
   const painel = document.createElement("div");
   painel.className = "painel-acoes-balcao";
   painel.innerHTML = `
-    <div>
+    <div class="resumo-fila-balcao">
       <strong>Fila do balcão</strong>
       <p>Pedidos arquivados somem da fila, mas continuam salvos no banco.</p>
+      <div class="contador-aguardando" role="status" aria-live="polite" aria-atomic="true">
+        <span>Pedidos aguardando pagamento</span>
+        <strong>${aguardandoPagamento}</strong>
+      </div>
     </div>
 
     <div class="acoes-painel-balcao">
+      <div class="filtros-pedidos-balcao" role="group" aria-label="Filtrar pedidos">
+        <button class="btn filtro-pedido ${filtroPedidosBalcao === "todos" ? "ativo" : ""}" aria-pressed="${filtroPedidosBalcao === "todos"}" onclick="filtrarPedidosBalcao('todos')">Todos</button>
+        <button class="btn filtro-pedido ${filtroPedidosBalcao === "aguardando" ? "ativo" : ""}" aria-pressed="${filtroPedidosBalcao === "aguardando"}" onclick="filtrarPedidosBalcao('aguardando')">Aguardando pagamento</button>
+        <button class="btn filtro-pedido ${filtroPedidosBalcao === "pagos" ? "ativo" : ""}" aria-pressed="${filtroPedidosBalcao === "pagos"}" onclick="filtrarPedidosBalcao('pagos')">Pagamentos efetuados</button>
+      </div>
+      <button class="btn ordenar-pedidos" onclick="alternarOrdemPedidosBalcao()" aria-label="Alternar ordem dos pedidos">
+        ${ordemPedidosBalcao === "recentes" ? "Mais recentes primeiro" : "Mais antigos primeiro"}
+      </button>
       <button class="btn" onclick="carregarPedidos()">Atualizar fila</button>
       <button class="btn alerta-secundario" onclick="arquivarPedidosAguardandoPagamento()">
         Arquivar aguardando Pix
@@ -144,15 +164,19 @@ function renderizarPedidos(pedidos) {
   `;
   area.appendChild(painel);
 
-  if (!pedidos || pedidos.length === 0) {
+  if (pedidosVisiveis.length === 0) {
     const vazio = document.createElement("p");
     vazio.className = "fila-vazia";
-    vazio.textContent = "Nenhum pedido aberto no momento.";
+    vazio.textContent = filtroPedidosBalcao === "aguardando"
+      ? "Nenhum pedido aguardando pagamento."
+      : filtroPedidosBalcao === "pagos"
+        ? "Nenhum pedido com pagamento efetuado."
+        : "Nenhum pedido aberto no momento.";
     area.appendChild(vazio);
     return;
   }
 
-  pedidos.forEach((pedido) => {
+  pedidosVisiveis.forEach((pedido) => {
     const itens = montarListaItens(pedido);
     const statusEfetivo = obterStatusEfetivo(pedido);
     const statusTexto = formatarStatus(statusEfetivo);
@@ -183,6 +207,53 @@ function renderizarPedidos(pedidos) {
 
     area.appendChild(div);
   });
+}
+
+function obterPedidosVisiveis(pedidos) {
+  const pedidosFiltrados = pedidos.filter((pedido) => {
+    if (filtroPedidosBalcao === "aguardando") {
+      return obterStatusEfetivo(pedido) === "aguardando_pagamento";
+    }
+
+    if (filtroPedidosBalcao === "pagos") {
+      return pedido.status_pagamento === "approved" ||
+        ["pago", "em_preparo", "pronto", "entregue"].includes(pedido.status);
+    }
+
+    return true;
+  });
+
+  return pedidosFiltrados.sort((pedidoA, pedidoB) => {
+    const dataA = Date.parse(pedidoA.created_at);
+    const dataB = Date.parse(pedidoB.created_at);
+    const timestampA = Number.isNaN(dataA) ? 0 : dataA;
+    const timestampB = Number.isNaN(dataB) ? 0 : dataB;
+
+    return ordemPedidosBalcao === "recentes"
+      ? timestampB - timestampA
+      : timestampA - timestampB;
+  });
+}
+
+function contarPedidosAguardandoPagamento(pedidos) {
+  return pedidos.filter((pedido) =>
+    obterStatusEfetivo(pedido) === "aguardando_pagamento"
+  ).length;
+}
+
+function filtrarPedidosBalcao(filtro) {
+  if (!["todos", "aguardando", "pagos"].includes(filtro)) {
+    console.error("Filtro de pedidos inválido:", filtro);
+    return;
+  }
+
+  filtroPedidosBalcao = filtro;
+  renderizarPedidos();
+}
+
+function alternarOrdemPedidosBalcao() {
+  ordemPedidosBalcao = ordemPedidosBalcao === "recentes" ? "antigos" : "recentes";
+  renderizarPedidos();
 }
 
 function montarListaItens(pedido) {
@@ -491,12 +562,23 @@ function ouvirPedidosTempoReal() {
     });
 }
 
+function iniciarAtualizacaoPeriodicaBalcao() {
+  if (intervaloAtualizacaoBalcao) return;
+
+  intervaloAtualizacaoBalcao = window.setInterval(function () {
+    if (document.visibilityState !== "visible") return;
+    carregarPedidos().catch(function (erro) {
+      console.error("Erro na atualização periódica da fila:", erro);
+    });
+  }, 30000);
+}
+
 function atualizarPedidosComDelay() {
   clearTimeout(timerAtualizacaoBalcao);
 
-  timerAtualizacaoBalcao = setTimeout(() => {
-    cancelarPedidosExpirados();
-    carregarPedidos();
+  timerAtualizacaoBalcao = setTimeout(async () => {
+    await cancelarPedidosExpirados();
+    await carregarPedidos();
   }, 400);
 }
 
@@ -587,6 +669,8 @@ function mostrarErroBalcao(mensagem) {
 }
 
 window.carregarPedidos = carregarPedidos;
+window.filtrarPedidosBalcao = filtrarPedidosBalcao;
+window.alternarOrdemPedidosBalcao = alternarOrdemPedidosBalcao;
 window.alterarStatus = alterarStatus;
 window.entregarPedido = entregarPedido;
 window.arquivarPedido = arquivarPedido;

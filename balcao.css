@@ -301,6 +301,59 @@ body {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
+  flex: 1 1 100%;
+}
+
+.resumo-fila-balcao {
+  flex: 1 1 260px;
+}
+
+.contador-aguardando {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid #f5c27a;
+  border-radius: 999px;
+  background: #fff7e8;
+  color: #854d0e;
+  font-weight: 700;
+}
+
+.contador-aguardando strong {
+  display: grid;
+  min-width: 28px;
+  min-height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff6b00;
+  color: #fff;
+}
+
+.filtros-pedidos-balcao {
+  display: flex;
+  flex: 1 1 480px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn.filtro-pedido {
+  flex: 1 1 150px;
+  background: #e8eef5;
+  color: #334155;
+}
+
+.btn.filtro-pedido.ativo {
+  background: #0f4c81;
+  color: #fff;
+}
+
+.btn.ordenar-pedidos {
+  background: #eaf3fb;
+  color: #0f4c81;
+  white-space: nowrap;
 }
 
 .btn.arquivar {
@@ -333,5 +386,14 @@ body {
 
   .acoes-painel-balcao .btn {
     width: 100%;
+  }
+
+  .filtros-pedidos-balcao {
+    width: 100%;
+  }
+
+  .acoes-painel-balcao .filtros-pedidos-balcao .btn {
+    width: auto;
+    flex: 1 1 calc(50% - 8px);
   }
 }
