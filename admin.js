@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await carregarConfiguracao();
   await carregarProdutosAdmin();
   await carregarRelatorios();
+  await carregarPedidosArquivados();
 });
 
 function moeda(valor) {
@@ -17,6 +18,15 @@ function moeda(valor) {
 
 function normalizarTexto(valor) {
   return String(valor || "").trim();
+}
+
+function escaparTextoAdmin(valor) {
+  return String(valor ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 function mostrarAbaAdmin(nomeAba) {
@@ -262,7 +272,7 @@ async function carregarRelatorios() {
   try {
     let query = db
       .from("pedidos")
-      .select("id, numero_pedido, cliente_nome, total, status, turno, created_at")
+      .select("id, numero_pedido, cliente_nome, total, status, status_pagamento, turno, created_at")
       .gte("created_at", dataInicial)
       .order("created_at", { ascending: false });
 
@@ -273,30 +283,30 @@ async function carregarRelatorios() {
     const { data, error } = await query;
     if (error) throw error;
 
-    const pedidos = data || [];
-    const totalVendas = pedidos.reduce((soma, pedido) => soma + Number(pedido.total || 0), 0);
-    const statusResumo = pedidos.reduce((resumo, pedido) => {
+    const pedidosConfirmados = (data || []).filter(pedidoFoiPago);
+    const totalVendas = pedidosConfirmados.reduce((soma, pedido) => soma + Number(pedido.total || 0), 0);
+    const statusResumo = pedidosConfirmados.reduce((resumo, pedido) => {
       resumo[pedido.status || "sem_status"] = (resumo[pedido.status || "sem_status"] || 0) + 1;
       return resumo;
     }, {});
 
     document.getElementById("relatorios").innerHTML = `
       <div class="resumo-relatorio">
-        <p><strong>Pedidos:</strong> ${pedidos.length}</p>
-        <p><strong>Total vendido:</strong> ${moeda(totalVendas)}</p>
-        <p><strong>Média por pedido:</strong> ${moeda(pedidos.length ? totalVendas / pedidos.length : 0)}</p>
+        <p><strong>Pedidos pagos:</strong> ${pedidosConfirmados.length}</p>
+        <p><strong>Lucro confirmado:</strong> ${moeda(totalVendas)}</p>
+        <p><strong>Média por pedido pago:</strong> ${moeda(pedidosConfirmados.length ? totalVendas / pedidosConfirmados.length : 0)}</p>
         <p><strong>Status:</strong> ${Object.entries(statusResumo)
           .map(([status, quantidade]) => `${status}: ${quantidade}`)
           .join(" | ") || "Sem pedidos"}</p>
       </div>
       <div class="lista-relatorio">
-        ${pedidos
+        ${pedidosConfirmados
           .slice(0, 10)
           .map(
             pedido => `
               <article class="item-relatorio">
-                <strong>Pedido ${pedido.numero_pedido}</strong>
-                <p>${pedido.cliente_nome}</p>
+                <strong>Pedido ${escaparTextoAdmin(pedido.numero_pedido)}</strong>
+                <p>${escaparTextoAdmin(pedido.cliente_nome)}</p>
                 <p>${moeda(pedido.total)} • ${pedido.status || "sem status"} • ${pedido.turno || "sem turno"}</p>
               </article>
             `
@@ -309,4 +319,109 @@ async function carregarRelatorios() {
   }
 }
 
+function pedidoFoiPago(pedido) {
+  if (pedido?.status_pagamento === "approved") return true;
+  return ["pago", "em_preparo", "pronto", "entregue"].includes(pedido?.status);
+}
+
+async function carregarPedidosArquivados() {
+  const area = document.getElementById("listaPedidosArquivados");
+  if (!area) return;
+
+  area.innerHTML = "<p>Carregando vendas arquivadas...</p>";
+
+  try {
+    const { data, error } = await db
+      .from("pedidos")
+      .select("*, itens_pedido(*)")
+      .eq("arquivado", true)
+      .order("arquivado_em", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      area.innerHTML = '<p class="fila-vazia-admin">Nenhuma venda arquivada.</p>';
+      return;
+    }
+
+    area.innerHTML = data.map((pedido) => {
+      const itens = (pedido.itens_pedido || [])
+        .map((item) => `${Number(item.quantidade || 0)}x ${escaparTextoAdmin(item.produto_nome || "Produto")}`)
+        .join(" · ");
+      const dataArquivamento = pedido.arquivado_em
+        ? new Date(pedido.arquivado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+        : "Não informado";
+      const numeroPedidoSeguro = escaparTextoAdmin(pedido.numero_pedido);
+
+      return `
+        <article class="pedido-arquivado">
+          <div>
+            <h3>Pedido nº ${numeroPedidoSeguro}</h3>
+            <p><strong>Cliente:</strong> ${escaparTextoAdmin(pedido.cliente_nome || "Não informado")}</p>
+            <p><strong>E-mail:</strong> ${escaparTextoAdmin(pedido.cliente_email || "Não informado")}</p>
+            <p><strong>Pagamento:</strong> ${pedidoFoiPago(pedido) ? "Pagamento efetuado" : "Aguardando pagamento"}</p>
+            <p><strong>Total:</strong> ${moeda(pedido.total)}</p>
+            <p><strong>Arquivado em:</strong> ${dataArquivamento}</p>
+            <p><strong>Itens:</strong> ${itens || "Nenhum item encontrado"}</p>
+          </div>
+          <div class="acoes-pedido-arquivado">
+            <button class="btn principal" type="button" onclick="desarquivarPedido('${pedido.id}')">Desarquivar</button>
+            <button class="btn alerta" type="button" onclick="excluirPedidoArquivado('${pedido.id}')">Excluir definitivamente</button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  } catch (error) {
+    console.error("Erro ao carregar pedidos arquivados:", error);
+    area.innerHTML = `<p class="erro">Não foi possível carregar as vendas arquivadas: ${error.message}</p>`;
+  }
+}
+
+async function desarquivarPedido(id) {
+  if (!confirm("Desarquivar este pedido e devolvê-lo à fila operacional?")) return;
+
+  try {
+    const { error } = await db
+      .from("pedidos")
+      .update({ arquivado: false, arquivado_em: null })
+      .eq("id", id);
+
+    if (error) throw error;
+    await carregarPedidosArquivados();
+    alert("Pedido desarquivado.");
+  } catch (error) {
+    console.error("Erro ao desarquivar pedido:", error);
+    alert("Não foi possível desarquivar o pedido: " + error.message);
+  }
+}
+
+async function excluirPedidoArquivado(id) {
+  if (!confirm("Excluir definitivamente este pedido arquivado?\n\nEsta ação não pode ser desfeita e remove também os itens do pedido.")) return;
+
+  try {
+    const { error: erroItens } = await db
+      .from("itens_pedido")
+      .delete()
+      .eq("pedido_id", id);
+    if (erroItens) throw erroItens;
+
+    const { error } = await db
+      .from("pedidos")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+
+    await carregarPedidosArquivados();
+    await carregarRelatorios();
+  } catch (error) {
+    console.error("Erro ao excluir pedido arquivado:", error);
+    alert("Não foi possível excluir o pedido: " + error.message);
+  }
+}
+
 window.mostrarAbaAdmin = mostrarAbaAdmin;
+window.carregarPedidosArquivados = carregarPedidosArquivados;
+window.desarquivarPedido = desarquivarPedido;
+window.excluirPedidoArquivado = excluirPedidoArquivado;
+window.pedidoFoiPago = pedidoFoiPago;

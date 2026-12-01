@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v18-food-palette";
+const CACHE_VERSION = "cantina-riolando-v19-archived-sales";
 
 const ARQUIVOS_ESTATICOS = [
   "/",

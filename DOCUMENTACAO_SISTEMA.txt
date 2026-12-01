@@ -1,0 +1,623 @@
+DOCUMENTACAO DO SISTEMA
+CANTINA RIOLANDO / TOTEM PIZZA RUN
+
+Versao deste documento: 1.0
+Data: 01/12/2026
+
+======================================================================
+1. VISAO GERAL
+======================================================================
+
+O sistema oferece um cardapio digital e um totem de autoatendimento para
+pedidos da Cantina Riolando. O comprador escolhe produtos, informa nome e
+e-mail, paga por Pix e acompanha o pedido. A equipe autenticada administra
+produtos, fila de pedidos, configuracoes e relatorios.
+
+Site de producao:
+https://cantina-riolando.vercel.app/
+
+Repositorio conectado ao deploy:
+https://github.com/willyantecnico3a-hue/cantina-riolando
+
+Branch de producao: main
+Hospedagem: Vercel
+Banco de dados e autenticacao: Supabase
+Processamento de Pix: Mercado Pago
+
+O projeto e predominantemente JavaScript sem framework de interface. As
+paginas sao HTML, os estilos sao CSS e o banco utiliza SQL/PostgreSQL.
+As funcoes de servidor sao JavaScript para Node.js.
+
+======================================================================
+2. TECNOLOGIAS E SERVICOS
+======================================================================
+
+INTERFACE
+- HTML5 para as paginas e formularios.
+- CSS3 para layout responsivo, identidade visual e componentes.
+- JavaScript nativo para cardapio, carrinho, autenticacao, fila e relatorios.
+- Biblioteca supabase-js v2 carregada pelo CDN jsDelivr nas paginas.
+- Recursos web do navegador: Fetch API, Service Worker, Cache API,
+  sessionStorage, eventos e temporizadores.
+- Progressive Web App (PWA): manifestos para o aplicativo e para o totem,
+  icones SVG e cache offline de arquivos estaticos.
+
+SERVIDOR E PUBLICACAO
+- Node.js e CommonJS nas funcoes serverless.
+- Vercel Functions expostas na pasta /api.
+- Adaptador local transforma a requisicao/resposta Vercel no formato de
+  evento/resposta originalmente usado pelos handlers estilo Netlify.
+- Git e GitHub mantem o codigo-fonte. O push para a branch main aciona o
+  deploy de producao configurado na Vercel.
+- O site e estatico; nao ha etapa de compilacao de interface ou framework.
+- netlify.toml e os arquivos em netlify/functions preservam a estrutura
+  compatível com Netlify e contem os handlers compartilhados. Na publicacao
+  atual na Vercel, os pontos de entrada HTTP sao os arquivos em /api.
+
+DADOS, LOGIN E PAGAMENTOS
+- Supabase fornece PostgreSQL, API REST, Row Level Security (RLS),
+  Supabase Auth e Realtime.
+- O login administrativo usa Supabase Auth e uma lista de UUIDs autorizados
+  na tabela admin_users.
+- O acesso do cliente a "Meus pedidos" usa login OAuth do Google.
+- Mercado Pago cria e consulta pagamentos Pix e envia notificacoes por
+  webhook.
+
+======================================================================
+3. PAGINAS E AREAS DO SISTEMA
+======================================================================
+
+index.html
+Pagina inicial, com identificacao da escola, entrada para o totem,
+apoiadores com informacoes em baloes e creditos das equipes.
+
+totem.html
+Totem publico de autoatendimento em tela cheia. Apresenta produtos,
+categorias, pesquisa, carrinho, campos de nome/e-mail, sugestao de dominio
+de e-mail, geracao de Pix e confirmacao do pagamento. O totem volta a
+pagina inicial depois de 45 segundos sem atividade, exceto enquanto aguarda
+a conclusao de um pagamento Pix.
+
+app.html
+Versao do cardapio para celular/PWA. Compartilha o catalogo, carrinho e
+pagamento Pix com o totem. Tem atalho para consultar pedidos.
+
+minha-conta.html
+Area do cliente autenticado pelo Google. Lista os pedidos associados ao
+mesmo e-mail da conta, com itens, valor, canal e etapas do pedido.
+
+login.html
+Formulario de entrada para areas administrativas protegidas.
+
+balcao.html
+Fila operacional protegida. Exibe pedidos nao arquivados, permite filtrar
+por pagamento, ordenar por data, iniciar preparo, marcar pronto, entregar,
+baixar estoque e arquivar. O Supabase Realtime atualiza a fila; existe
+tambem uma consulta de seguranca periodica.
+
+admin.html - aba Arquivados
+Lista os registros com arquivado=true. Permite devolver um pedido ao fluxo
+operacional com Desarquivar e remove definitivamente o pedido e seus itens
+com Excluir. Arquivar nao altera a venda confirmada nem o lucro.
+
+admin.html
+Painel administrativo protegido. Permite cadastrar e manter produtos,
+consultar resumo de vendas por periodo/turno, configurar dados de Pix
+armazenados no banco e pausar/reativar o totem.
+
+Admin e balcao exigem que o usuario tenha sessao Supabase Auth e que o
+respectivo UUID exista em public.admin_users. O cardapio/checkout e publico.
+
+======================================================================
+4. FLUXOGRAMA DE FUNCIONAMENTO
+======================================================================
+
+ [Visitante abre o site]
+              |
+              v
+ [Pagina inicial / index.html]
+              |
+              +------------------------------+
+              |                              |
+              v                              v
+ [Totem / totem.html]               [App / app.html]
+              |                              |
+              +---------------+--------------+
+                              |
+                              v
+                 [Carregar configuracao]
+                              |
+                  totem pausado? -- sim --> [Exibir aviso]
+                              |
+                             nao
+                              v
+                   [Buscar produtos ativos]
+                              |
+                              v
+              [Pesquisar, filtrar e escolher]
+                              |
+                              v
+                    [Montar carrinho]
+                              |
+                              v
+             [Nome + e-mail + validacao]
+                              |
+                              v
+                 POST /api/criar-pix
+                     /             \
+                    v               v
+           [Gravar pedido]    [Mercado Pago]
+           [e itens no DB]     [Criar Pix]
+                    \               /
+                     +------v------+
+                            |
+                   Pix criado com QR
+                            |
+               +------------+-------------+
+               |                          |
+               v                          v
+    [Totem consulta pagamento]   [Webhook do Mercado Pago]
+        POST /api/verificar-       POST /api/webhook-
+             pagamento                 mercadopago
+               |                          |
+               +------------+-------------+
+                            |
+                            v
+              [Validar referencia e valor]
+                            |
+                 aprovado? -- nao --> [Manter aguardando/
+                            |           atualizar status]
+                           sim
+                            v
+          [Marcar status_pagamento=approved,
+                status=pago e horarios]
+                            |
+             Supabase Realtime notifica balcão
+                            |
+                            v
+       [Balcão: iniciar preparo -> pronto -> entregue]
+                            |
+                            v
+          [Baixar estoque e arquivar pedido]
+
+ Fluxos complementares:
+ - Pedido pendente expirado -> /api/cancelar-pedidos-expirados ->
+   status expirado e status_pagamento expired.
+ - Cliente Google -> minha-conta.html -> consulta pedidos pelo e-mail
+   da conta; a RLS limita os registros ao proprio cliente.
+ - Administrador autenticado -> login -> balcao.html ou admin.html.
+
+======================================================================
+5. FLUXO DE PEDIDO E PAGAMENTO
+======================================================================
+
+1. app.js consulta se o totem esta pausado usando a RPC
+   obter_status_totem e carrega produtos ativos do Supabase.
+2. O comprador seleciona produtos e quantidades; o carrinho calcula
+   quantidades e total no navegador.
+3. O checkout verifica nome, e-mail, formato do e-mail e se existe pelo
+   menos um item.
+4. O navegador envia numero, comprador, total, canal, turno e itens para
+   POST /api/criar-pix.
+5. A funcao serverless valida o pedido, grava pedidos e itens_pedido,
+   solicita Pix ao Mercado Pago e grava identificador, status, QR e
+   vencimento no pedido.
+6. O navegador mostra o QR Code, codigo Pix copia-e-cola e link de
+   pagamento quando disponivel.
+7. O totem consulta POST /api/verificar-pagamento enquanto aguarda. O
+   Mercado Pago tambem chama POST /api/webhook-mercadopago.
+8. A aprovacao so e aceita depois de validar a referencia externa do pedido
+   e o valor da transacao. O pedido passa a status_pagamento "approved" e
+   status operacional "pago".
+9. A fila do balcao recebe as alteracoes pelo Realtime do Supabase e
+   atualiza os pedidos e o contador de pagamentos pendentes.
+10. A equipe muda o pedido para "em_preparo", depois "pronto" e finalmente
+    "entregue". Ao confirmar entrega, o estoque dos produtos e baixado e o
+    pedido e arquivado.
+
+Os pedidos Pix sao criados com vencimento de 30 minutos. A rotina de
+expiracao usa expires_at; para pedidos antigos sem esse campo, usa cinco
+minutos desde created_at.
+
+======================================================================
+6. BANCO DE DADOS
+======================================================================
+
+Banco: Supabase PostgreSQL.
+Script de estrutura: database.sql.
+
+TABELA produtos
+- id: UUID, chave primaria.
+- nome: nome exibido no catalogo.
+- categoria: agrupamento para filtros.
+- preco: valor numerico com duas casas.
+- estoque: quantidade disponivel.
+- imagem_url: URL da imagem do produto.
+- ativo: controla se aparece no catalogo.
+- created_at: data de cadastro.
+
+TABELA pedidos
+- id: UUID do pedido; tambem e usado como referencia externa do pagamento.
+- numero_pedido: numero legivel apresentado ao cliente/equipe.
+- cliente_nome e cliente_email: dados do comprador.
+- total: total financeiro do pedido.
+- canal_venda: origem, por exemplo totem ou app/smartphone.
+- turno: manha, tarde ou noite.
+- status: estado operacional do pedido.
+- status_pagamento: estado retornado/confirmado pelo gateway.
+- mercado_pago_payment_id: identificador da transacao no Mercado Pago.
+- mp_status_detail: detalhe do estado retornado pelo gateway.
+- pix_qr_code, pix_qr_code_base64 e pix_ticket_url: dados Pix.
+- expires_at: vencimento da cobranca Pix.
+- pago_em e horario_pagamento_confirmado: horario de aprovacao.
+- cancelado_em: horario de expiracao/cancelamento.
+- entregue_em: horario em que a equipe confirmou a entrega.
+- arquivado e arquivado_em: ocultacao da fila sem apagar o registro.
+- created_at: horario de criacao.
+
+TABELA itens_pedido
+- id: UUID do item.
+- pedido_id: referencia para pedidos; exclusao do pedido remove os itens.
+- produto_id: referencia para produtos.
+- produto_nome: nome copiado para preservar historico.
+- quantidade, preco_unitario e subtotal: valores do item no momento da compra.
+- created_at: horario de inclusao.
+
+TABELA configuracoes
+- id: UUID.
+- pix_chave, pix_nome e pix_cidade: configuracao Pix legada armazenada.
+- totem_pausado: impede novos pedidos no totem quando ativo.
+- created_at: horario de cadastro.
+
+TABELA public.admin_users
+- user_id: UUID que referencia auth.users(id) do Supabase.
+- created_at: horario de autorizacao administrativa.
+
+VIEW relatorio_vendas_confirmadas
+- Consolida apenas pedidos com status_pagamento = "approved".
+- Inclui comprador, canal, turno, total, horarios e itens em JSON.
+- Alimenta o relatorio detalhado de pagamentos confirmados.
+
+FUNCOES SQL
+- public.is_admin(): verifica se auth.uid() existe em admin_users.
+- public.obter_status_totem(): devolve apenas o estado pausado/ativo do totem.
+- cancelar_pedidos_expirados(): altera pedidos pendentes cujo Pix venceu.
+
+STATUS PRINCIPAIS
+- Operacionais: aguardando_pagamento, pago, em_preparo, pronto, entregue,
+  expirado e estados de erro.
+- Gateway: pending, in_process, approved, rejected, expired e detalhes do
+  Mercado Pago.
+- A aprovacao "approved" e tratada como fonte de verdade para liberar o
+  preparo, mesmo se o campo operacional ainda estiver aguardando.
+
+SEGURANCA E RLS
+- database.sql ativa Row Level Security nas tabelas de produtos, pedidos,
+  itens e configuracoes.
+- As politicas abertas de prototipo sao removidas mais adiante no proprio
+  script e substituidas por operacoes administrativas autorizadas via
+  is_admin(), mais leitura dos proprios pedidos para clientes autenticados.
+- O cliente autenticado so le pedidos cujo cliente_email coincide com o
+  e-mail do token Auth. Os itens obedecem ao mesmo vinculo.
+- A chave anon publica e usada pelo navegador e nao substitui as politicas
+  RLS.
+- SUPABASE_SERVICE_ROLE_KEY e MP_ACCESS_TOKEN sao segredos exclusivos do
+  servidor e nao devem ser inseridos em HTML, JavaScript publico ou neste
+  documento.
+
+ATENCAO DE CONFIGURACAO
+O database.sql precisa ser revisado/executado no projeto Supabase correto.
+Depois de criar um usuario administrador em Authentication > Users, copie
+seu UUID e cadastre-o em public.admin_users. O arquivo SQL cria a estrutura
+e as politicas, mas nao cadastra automaticamente administradores.
+
+======================================================================
+7. FUNCOES DO NAVEGADOR
+======================================================================
+
+app.js - CARDAPIO, TOTEM, CARRINHO E CHECKOUT
+
+Inicializacao e manutencao do totem:
+- iniciarPaginaCantina: prepara teclado, sugestoes de e-mail, PWA,
+  inatividade e carregamento inicial.
+- inicializarDominioEmail: transforma a escolha de dominio em complemento
+  do endereco digitado antes de @.
+- iniciarMonitorInatividadeTotem: inicia o retorno automatico a pagina
+  inicial somente em totem.html.
+- reiniciarTemporizadorInatividadeTotem: reinicia os 45 segundos apos
+  atividade e pausa a contagem durante pagamento pendente.
+- definirPixPendenteTotem: liga/desliga o bloqueio do temporizador durante
+  a cobranca Pix.
+- mostrarFalhaCardapio: apresenta erro de carregamento e opcao de tentar
+  novamente.
+- inicializarTecladoTotem: cria teclado virtual para o totem, incluindo
+  caracteres de e-mail, apagar e concluir.
+- preencherClienteAutenticado: recupera nome de uma sessao existente; nao
+  preenche automaticamente o campo de e-mail do pedido.
+- iniciarTotem: renderiza o carrinho, verifica configuracao e busca produtos.
+- obterBanco: encontra a instancia Supabase usada pelo navegador.
+- verificarTotemPausado: consulta a RPC e bloqueia a tela de pedidos quando
+  o totem esta pausado.
+
+Catalogo:
+- carregarProdutos: busca produtos ativos, prepara estrutura e erros.
+- montarEstruturaProdutos: cria busca, categorias, grade e paginacao.
+- obterCategorias: obtem as categorias disponiveis no catalogo.
+- normalizarCategoria: padroniza categoria vazia ou irregular.
+- renderizarCategorias: desenha os botoes de categoria.
+- filtrarCategoria: aplica selecao de categoria.
+- buscarProdutosPorNome: atualiza a busca textual.
+- renderizarProdutos: desenha cards, imagens, preco, estoque e adicionar.
+- obterProdutosFiltrados: combina categoria e termo da busca.
+- renderizarPaginacaoProdutos: cria navegacao entre paginas.
+- irParaPaginaProdutos: muda a pagina ativa.
+- normalizarBusca: remove variacoes de acento/caixa para facilitar busca.
+
+Carrinho e compra:
+- posicionarCarrinhoApp: ajusta a apresentacao/resumo do carrinho no app.
+- adicionarCarrinho: adiciona produto ao carrinho.
+- aumentarQuantidade / diminuirQuantidade: altera unidades.
+- removerCarrinho: remove um produto.
+- renderizarCarrinho: atualiza itens, total e estado vazio.
+- atualizarContadorCarrinhoTotem: sincroniza contador no totem.
+- atualizarResumoCarrinhoApp: atualiza resumo fixo do app.
+- abrirCarrinhoApp: navega/abre carrinho na experiencia mobile.
+- limparCarrinho: remove itens e limpa mensagens de checkout.
+- finalizarPedido: valida comprador/itens, chama /api/criar-pix e mostra QR.
+- mostrarPagamentoTotem: apresenta QR Code, valor, copia-e-cola e estado.
+- consultarPagamentoTotem: consulta /api/verificar-pagamento ate confirmacao.
+- confirmarPagamentoTotem: mostra confirmacao do pagamento aprovado.
+- fazerNovoPedidoTotem: limpa cliente, e-mail, carrinho e filtros para novo
+  pedido.
+- fecharPagamentoTotem: fecha a tela/modal de pagamento.
+- copiarPix: copia o codigo Pix para a area de transferencia.
+
+Utilitarios do app.js:
+- detectarCanalVenda: identifica totem ou app pela pagina atual.
+- prepararPwa: registra service worker e configura instalacao do PWA.
+- formatarMoedaLocal: formata valores em reais.
+- gerarNumeroPedidoLocal: cria numero legivel para pedido.
+- obterTurnoAtualLocal: determina turno com base no horario local.
+- htmlSeguro: codifica texto antes de inserir em HTML.
+- mostrarErroProdutos: apresenta falha de catalogo.
+
+balcao.js - FILA E OPERACAO
+- iniciarBalcao: exige administrador, expira pedidos, carrega fila e inicia
+  atualizacao periodica e Realtime.
+- obterBanco: retorna a instancia Supabase.
+- cancelarPedidosExpirados: chama /api/cancelar-pedidos-expirados.
+- carregarPedidos: consulta fila nao arquivada, sincroniza Pix aprovado,
+  atualiza dados locais e renderiza.
+- sincronizarPedidosComPixAprovado: corrige status operacional para pago
+  quando o gateway ja confirmou.
+- renderizarPedidos: desenha contador, filtros, ordenacao, acoes e cards.
+- obterPedidosVisiveis: aplica filtro do estado atual e ordenacao por data.
+- contarPedidosAguardandoPagamento: calcula pedidos ainda pendentes.
+- filtrarPedidosBalcao: troca entre todos, aguardando e pagos.
+- alternarOrdemPedidosBalcao: alterna entre recentes e antigos primeiro.
+- montarListaItens: monta itens legiveis em cada card.
+- montarBotoesPedido: escolhe a proxima acao permitida por status.
+- alterarStatus: atualiza status operacional permitido.
+- arquivarPedido: oculta um pedido da fila sem apaga-lo.
+- arquivarPedidosAguardandoPagamento: arquiva em lote pedidos aguardando Pix.
+- entregarPedido: verifica pedido/itens/estoque, baixa estoque e arquiva.
+- ouvirPedidosTempoReal: assina eventos de pedidos e itens_pedido.
+- iniciarAtualizacaoPeriodicaBalcao: atualiza a fila a cada 30 segundos
+  quando a pagina esta visivel, como redundancia ao Realtime.
+- atualizarPedidosComDelay: agrupa notificacoes proximas e recarrega a fila.
+- formatarStatus / obterStatusEfetivo / formatarStatusPagamento: convertem
+  estados internos para exibicao e determinam o estado efetivo.
+- formatarMoeda / formatarDataHora: formatam valores para a tela.
+- htmlSeguro: codifica dados antes de montar HTML.
+- mostrarErroBalcao: exibe erro de banco na pagina.
+
+admin.js - ADMINISTRACAO
+- inicializacao DOMContentLoaded: exige administrador e carrega configuracao,
+  produtos e resumo.
+- moeda: formata valor em reais.
+- normalizarTexto: limpa espacos nos campos.
+- mostrarAbaAdmin: alterna secoes do painel.
+- obterConfiguracaoAtual / carregarConfiguracao: obtem e apresenta
+  configuracao da cantina.
+- salvarConfig: grava dados de Pix da tabela configuracoes.
+- alternarTotem: pausa ou reativa a entrada de pedidos.
+- salvarProduto: cria ou atualiza produto.
+- carregarProdutosAdmin: lista produtos ativos/inativos.
+- carregarPedidosArquivados: lista pedidos com arquivado=true.
+- desarquivarPedido: devolve o registro para a fila operacional sem apagar
+  seu historico.
+- excluirPedidoArquivado: remove os itens e o pedido definitivamente, apos
+  confirmacao do usuario.
+- pedidoFoiPago: considera pago quando status_pagamento=approved ou quando
+  o status operacional ja atingiu pago, em_preparo, pronto ou entregue.
+  Pedidos aguardando pagamento/pending nunca entram no lucro confirmado.
+- editarProduto: carrega produto para edicao.
+- alternarAtivoProduto: ativa/desativa produto sem apagar historico.
+- excluirProduto: solicita confirmacao e remove produto.
+- inicioPeriodo: calcula limites dia, semana, mes ou ano.
+- carregarRelatorios: filtra pedidos por periodo e turno e calcula resumo.
+
+auth.js - CONTROLE DE ACESSO
+- paginaAtual: determina a pagina atual.
+- destinoSeguro: permite redirecionar somente para paginas protegidas
+  conhecidas.
+- irParaLogin: encaminha visitante sem permissao para login.
+- usuarioAdministrador: verifica sessao Auth e RPC is_admin.
+- exigirAdministrador: protege a inicializacao das telas admin e balcao.
+- sairDoSistema: encerra a sessao e retorna ao login.
+- manipulador do formulario de login: autentica email/senha, confere
+  autorizacao administrativa e redireciona.
+
+minha-conta.js - CLIENTE
+- inicializacao DOMContentLoaded: conecta botoes, restaura sessao e observa
+  mudancas de autenticacao.
+- entrarComGoogle: inicia OAuth Google.
+- mostrarConta: apresenta nome/avatar e inicia consulta periodica.
+- carregarMeusPedidos: lista somente pedidos do e-mail autenticado.
+- renderizarPedidoCliente: mostra itens, valor, canal e progresso.
+- statusDoPedido: converte status do banco em texto/estilo para cliente.
+- etapasDoPedido: cria etapas de pagamento, preparo e retirada.
+- sairDaConta: encerra sessao e esconde pedidos.
+- pararAtualizacaoPedidos: encerra intervalo de consulta.
+- formatarMoedaCliente / formatarData: apresentam valores e datas.
+- escaparHtml: codifica dados do cliente.
+
+relatorio.js - VENDAS CONFIRMADAS
+- inicializacao DOMContentLoaded: exige administrador, consulta relatorio
+  e assina Realtime.
+- carregarRelatorioConfirmado: consulta view de pagamentos aprovados e
+  calcula quantidade, total e horario da atualizacao.
+- cancelarPedidosExpirados: chama endpoint de expiracao antes de consultar.
+- montarItensRelatorio: renderiza itens consolidados da view.
+- ouvirRelatorioTempoReal: atualiza com mudancas em pedidos/itens.
+- formatarCanalVenda / formatarDataHora / formatarMoedaRelatorio:
+  apresentam campos do relatorio.
+- htmlSeguro: codifica dados.
+
+supabaseClient.js
+- cria cliente Supabase com SUPABASE_URL e SUPABASE_ANON_KEY.
+- moeda: utilitario de formatacao BRL.
+- turnoAtual: determina manha/tarde/noite.
+- numeroPedido: gera numero legivel.
+- buscarConfig: consulta RPC obter_status_totem.
+
+======================================================================
+8. FUNCOES HTTP DO SERVIDOR
+======================================================================
+
+Os endpoints sao publicados na Vercel sob /api. Cada arquivo api/*.js
+encaminha ao handler correspondente em netlify/functions, usando
+lib/netlify-adapter.js para adaptar requisicao/resposta.
+
+POST /api/criar-pix
+- Valida metodo, credenciais, comprador, e-mail, valor e itens.
+- Cria pedidos com status inicial aguardando_pagamento/pending.
+- Grava itens do pedido e chama a API Pix do Mercado Pago.
+- Persiste QR, codigo copia-e-cola, vencimento, id e status do pagamento.
+- Em falhas, responde com erro e registra o estado de erro no pedido.
+- Usa chave de idempotencia baseada no UUID do pedido.
+
+POST /api/verificar-pagamento
+- Recebe UUID do pedido.
+- Consulta o pedido no Supabase e o pagamento no Mercado Pago.
+- Confere UUID de referencia externa e valor.
+- Quando approved, grava estado e horario de confirmacao.
+- Evita regredir estados operacionais que ja avancaram para preparo/entrega.
+
+POST /api/webhook-mercadopago
+- Recebe notificacoes do Mercado Pago.
+- Consulta a transacao diretamente na API do gateway.
+- Atualiza pedido pelo external_reference/UUID; usa payment_id como
+  alternativa de localizacao.
+- Aprovacao marca pagamento como approved e estado operacional como pago.
+
+GET ou POST /api/cancelar-pedidos-expirados
+- Executa RPC cancelar_pedidos_expirados no Supabase.
+- Se a RPC falhar, tenta atualizar pedidos vencidos via REST.
+- Define status expirado, status_pagamento expired e cancelado_em.
+
+lib/netlify-adapter.js
+- Converte metodo, body, headers e query da requisicao para o formato de
+  evento dos handlers compartilhados.
+- Copia headers/status/body do handler para a resposta Vercel.
+
+======================================================================
+9. CONFIGURACAO E PUBLICACAO
+======================================================================
+
+PUBLICACAO DO SITE
+1. Alteracoes sao feitas na branch main do repositorio GitHub conectado.
+2. Validar sintaxe e testes localmente.
+3. Enviar commit para origin/main.
+4. A integracao do repositorio aciona o deploy Vercel.
+5. Validar a URL de producao e os endpoints depois do deploy.
+
+Nao foi encontrada etapa de build de frontend; os arquivos estaticos ficam
+na raiz do projeto e os endpoints serverless ficam em /api.
+netlify.toml documenta configuracao antiga/compativel de publish e handlers,
+mas a hospedagem atualmente utilizada e Vercel.
+
+VARIAVEIS DE AMBIENTE DO SERVIDOR
+- SUPABASE_URL: URL do projeto Supabase.
+- SUPABASE_SERVICE_ROLE_KEY: chave privilegiada, apenas server-side.
+- MP_ACCESS_TOKEN: credencial de acesso do Mercado Pago, apenas server-side.
+- MP_NOTIFICATION_URL (opcional): URL explicita do webhook.
+- MP_WEBHOOK_URL (opcional): alternativa para URL do webhook.
+
+A funcao de criar Pix monta automaticamente o webhook com
+VERCEL_PROJECT_PRODUCTION_URL ou VERCEL_URL na Vercel. Nunca expor tokens,
+senha, service role key ou credenciais de login em repositorios/publicacao.
+
+CONFIGURACAO DO SUPABASE
+- Configurar SUPABASE_URL e SUPABASE_ANON_KEY publicas em config.js.
+- Executar/revisar database.sql no SQL Editor do projeto.
+- Confirmar que Realtime esta habilitado para as tabelas necessarias a fila.
+- Criar conta(s) em Authentication e autorizar UUID(s) em admin_users.
+- Configurar Google OAuth e URLs de retorno autorizadas para o dominio.
+- Rever RLS e politicas antes de uso real com dados pessoais/financeiros.
+
+CONFIGURACAO DO MERCADO PAGO
+- Definir MP_ACCESS_TOKEN como variavel secreta na Vercel.
+- Cadastrar webhook para /api/webhook-mercadopago caso a configuracao
+  automatica de notificacao nao seja usada.
+- Fazer testes de Pix em ambiente apropriado antes de operacao real.
+
+TESTES LOCAIS
+Na pasta do projeto, com Node.js instalado:
+
+  node --test test/*.test.js
+
+A suite cobre criacao de Pix/e-mail, URL do webhook, adaptador Vercel,
+expiracao/verificacao de pagamento, inatividade do totem e filtros da fila.
+
+======================================================================
+10. ARQUIVOS IMPORTANTES
+======================================================================
+
+Paginas:
+  index.html, totem.html, app.html, minha-conta.html,
+  login.html, balcao.html, admin.html
+
+Logica do navegador:
+  app.js, balcao.js, admin.js, auth.js, minha-conta.js, relatorio.js
+
+Estilos:
+  style.css, visual.css, totem_ui.css, app_mobile.css,
+  conta_mobile.css, balcao.css
+
+Banco e configuracao:
+  database.sql, config.js, config-supabase.js, supabaseClient.js
+
+PWA:
+  service-worker.js, manifest-app.json, manifest-totem.json, icons/
+
+API/servidor:
+  api/*.js, netlify/functions/*.js, lib/netlify-adapter.js, netlify.toml
+
+Testes:
+  test/*.test.js
+
+Identidade visual:
+  logos/
+
+======================================================================
+11. OBSERVACOES OPERACIONAIS E LIMITES
+======================================================================
+
+- O browser pode manter versoes antigas de arquivos no cache do Service
+  Worker. service-worker.js usa CACHE_VERSION; incremente a versao ao mudar
+  arquivos cacheados se usuarios continuarem vendo uma tela antiga.
+- A fila do balcao depende de autorizacao Supabase Auth e da politica RLS.
+  Realtime melhora a atualizacao; consulta periodica a cada 30 segundos e
+  redundancia quando a notificacao nao chega.
+- A pagina do cliente consulta pedidos periodicamente enquanto autenticada.
+- Erros de credenciais devem ser conferidos nas variaveis de ambiente da
+  Vercel e configuracao de projeto do Supabase/Mercado Pago.
+- configuracoes armazena campos pix_chave/pix_nome/pix_cidade, mas o fluxo
+  atual de checkout usa pagamento Pix criado pela API Mercado Pago.
+- A tabela pedidos guarda e-mail, nome e historico de compras. Limitar
+  acessos, proteger credenciais e seguir as regras aplicaveis de privacidade.
+- Este documento descreve o codigo/configuracao encontrados; nao substitui
+  a validacao dos paineis de terceiros, credenciais ou politicas ativas.
+
+FIM DA DOCUMENTACAO

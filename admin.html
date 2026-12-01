@@ -27,6 +27,7 @@
     <nav class="admin-tabs" aria-label="Secoes do painel">
       <button class="admin-tab ativa" type="button" onclick="mostrarAbaAdmin('produtos')">Produtos</button>
       <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('relatorios')">Relatorios</button>
+      <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('arquivados')">Arquivados</button>
       <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('configuracoes')">Configuracoes</button>
     </nav>
 
@@ -109,6 +110,19 @@
           <h3>Detalhes das compras</h3>
           <div id="relatorioConfirmados" class="lista-relatorio">
             <p>Carregando relatorio...</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="admin-secao" data-admin-section="arquivados">
+      <div class="admin-grid">
+        <section class="card grande">
+          <h2>Fila de vendas arquivadas</h2>
+          <p>Os registros continuam salvos no banco. Desarquivar devolve o pedido ao fluxo operacional; excluir apaga permanentemente o pedido e seus itens.</p>
+          <button class="btn" type="button" onclick="carregarPedidosArquivados()">Atualizar arquivados</button>
+          <div id="listaPedidosArquivados" class="lista lista-pedidos-arquivados">
+            <p>Carregando vendas arquivadas...</p>
           </div>
         </section>
       </div>
