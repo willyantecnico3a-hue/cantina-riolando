@@ -36,7 +36,28 @@
       <input id="clienteNome" placeholder="Ex: Joao Silva" />
 
       <label for="clienteEmail">E-mail do comprador</label>
-      <input id="clienteEmail" type="email" autocomplete="email" placeholder="nome@exemplo.com" required />
+      <input id="clienteEmail" type="email" name="cliente-email" value="" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="clienteEmailAjuda" placeholder="nome@exemplo.com" required />
+      <label for="clienteEmailDominio">Domínio sugerido (opcional)</label>
+      <select id="clienteEmailDominio" class="dominio-email" aria-describedby="clienteEmailAjuda">
+        <option value="">Digite o e-mail completo ou escolha um domínio</option>
+        <optgroup label="Alunos">
+          <option value="@aluno.educacao.sp.gov.br">@aluno.educacao.sp.gov.br</option>
+          <option value="@al.educacao.sp.gov.br">@al.educacao.sp.gov.br</option>
+        </optgroup>
+        <optgroup label="Professores">
+          <option value="@prof.educacao.sp.gov.br">@prof.educacao.sp.gov.br</option>
+          <option value="@professor.educacao.sp.gov.br">@professor.educacao.sp.gov.br</option>
+        </optgroup>
+        <optgroup label="Outros domínios">
+          <option value="@gmail.com">@gmail.com</option>
+          <option value="@outlook.com">@outlook.com</option>
+          <option value="@hotmail.com">@hotmail.com</option>
+          <option value="@icloud.com">@icloud.com</option>
+          <option value="@yahoo.com">@yahoo.com</option>
+          <option value="@yahoo.com.br">@yahoo.com.br</option>
+        </optgroup>
+      </select>
+      <p id="clienteEmailAjuda" class="email-ajuda">Digite o endereço completo ou informe o nome antes do @ e escolha um domínio.</p>
 
       <div id="itensCarrinho"></div>
 

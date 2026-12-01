@@ -22,6 +22,7 @@ const PRODUTOS_POR_PAGINA = window.location.pathname.toLowerCase().includes("tot
 
 async function iniciarPaginaCantina() {
   inicializarTecladoTotem();
+  inicializarDominioEmail();
   iniciarMonitorInatividadeTotem();
   try { prepararPwa(); } catch (erro) { console.warn("PWA:", erro); }
   try {
@@ -31,6 +32,18 @@ async function iniciarPaginaCantina() {
     console.error("Falha ao iniciar cardápio:", erro);
     mostrarFalhaCardapio();
   }
+}
+
+function inicializarDominioEmail() {
+  const campoEmail = document.getElementById("clienteEmail");
+  const dominioEmail = document.getElementById("clienteEmailDominio");
+  if (!campoEmail || !dominioEmail) return;
+
+  dominioEmail.addEventListener("change", function () {
+    const email = campoEmail.value.trim();
+    if (!dominioEmail.value || !email.includes("@")) return;
+    campoEmail.value = email.slice(0, email.indexOf("@")) + dominioEmail.value;
+  });
 }
 
 function iniciarMonitorInatividadeTotem() {
@@ -296,11 +309,9 @@ async function preencherClienteAutenticado() {
   const usuario = data?.user;
   if (!usuario) return;
 
-  const campoEmail = document.getElementById("clienteEmail");
   const campoNome = document.getElementById("clienteNome");
   const nome = usuario.user_metadata?.full_name || usuario.user_metadata?.name || "";
 
-  if (campoEmail && usuario.email) campoEmail.value = usuario.email;
   if (campoNome && nome) campoNome.value = nome;
 }
 
@@ -776,7 +787,11 @@ async function finalizarPedido() {
   }
 
   const clienteNome = document.getElementById("clienteNome")?.value.trim();
-  const clienteEmail = document.getElementById("clienteEmail")?.value.trim();
+  const emailDigitado = document.getElementById("clienteEmail")?.value.trim();
+  const dominioEmail = document.getElementById("clienteEmailDominio")?.value;
+  const clienteEmail = emailDigitado && !emailDigitado.includes("@") && dominioEmail
+    ? emailDigitado + dominioEmail
+    : emailDigitado;
   const resultado = document.getElementById("resultadoPedido");
 
   if (!resultado) {
@@ -1079,10 +1094,12 @@ function fazerNovoPedidoTotem() {
 
   const nome = document.getElementById("clienteNome");
   const email = document.getElementById("clienteEmail");
+  const dominioEmail = document.getElementById("clienteEmailDominio");
   const busca = document.getElementById("buscaProdutos");
 
   if (nome) nome.value = "";
   if (email) email.value = "";
+  if (dominioEmail) dominioEmail.value = "";
   if (busca) busca.value = "";
 
   paginaProdutos = 1;

@@ -27,12 +27,60 @@
       <section class="home-parceiros" aria-label="Logos de parceiros">
         <p class="home-parceiros-titulo">Com apoio de</p>
         <ul class="home-logos">
-          <li><img src="logos/logo-fabricas.png" alt="Fábricas de Cultura" /></li>
-          <li><img src="logos/logo-ure-sp.png" alt="Unidade Regional de Ensino de Diadema" /></li>
-          <li><img src="logos/logo-tecnoserv.jpeg" alt="Tecnoserv" /></li>
-          <li class="logo-clube-campo"><img src="logos/logo-clube-campo.png" alt="Clube de Campo" /></li>
-          <li><img src="logos/logo-clubao.png" alt="Clubão Super Varejo" /></li>
-          <li><img src="logos/logo-riolando.jpg" alt="Riolando Canno" /></li>
+          <li>
+            <button class="home-logo-botao" type="button" aria-label="Fábricas de Cultura: saiba como apoia" aria-expanded="false" aria-controls="apoio-fabricas">
+              <img src="logos/logo-fabricas.png" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-fabricas" role="tooltip" hidden>
+              <strong>Fábrica de Cultura de Diadema</strong>
+              <p>Completou 8 anos em 28 de novembro de 2026 e cedeu o espaço para a III Expo Educação Profissional. Também abre oportunidades para futuras parcerias em projetos.</p>
+            </div>
+          </li>
+          <li>
+            <button class="home-logo-botao" type="button" aria-label="URE: saiba como apoia" aria-expanded="false" aria-controls="apoio-ure">
+              <img src="logos/logo-ure-sp.png" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-ure" role="tooltip" hidden>
+              <strong>Unidade Regional de Ensino</strong>
+              <p>Organiza o evento, forma professores do PAEET e viabiliza e coordena os cursos técnicos. Para a III Expo, articulou a Fábrica de Cultura de Diadema como sede da apresentação.</p>
+            </div>
+          </li>
+          <li>
+            <button class="home-logo-botao" type="button" aria-label="Tecnoserv: saiba como apoia" aria-expanded="false" aria-controls="apoio-tecnoserv">
+              <img src="logos/logo-tecnoserv.jpeg" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-tecnoserv" role="tooltip" hidden>
+              <strong>Tecnoserv</strong>
+              <p>Empresa de Diadema com 32 anos de experiência em metalmecânica. Por meio do professor Alexandre, do Técnico em Vendas, passou a apoiar financeiramente o projeto.</p>
+            </div>
+          </li>
+          <li class="logo-clube-campo">
+            <button class="home-logo-botao" type="button" aria-label="Clube de Campo: saiba como apoia" aria-expanded="false" aria-controls="apoio-clube-campo">
+              <img src="logos/logo-clube-campo.png" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-clube-campo" role="tooltip" hidden>
+              <strong>Clube de Campo</strong>
+              <p>Coloca-se à disposição para contribuir com recursos alimentares, visitas técnicas e possíveis oportunidades de estágio para os estudantes.</p>
+            </div>
+          </li>
+          <li>
+            <button class="home-logo-botao" type="button" aria-label="Clubão Super Varejo: saiba como apoia" aria-expanded="false" aria-controls="apoio-clubao">
+              <img src="logos/logo-clubao.png" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-clubao" role="tooltip" hidden>
+              <strong>Clubão Super Varejo</strong>
+              <p>Agradecemos por integrar nosso hall de apoiadores e contribuir para a realização da III Expo Educação Profissional.</p>
+            </div>
+          </li>
+          <li>
+            <button class="home-logo-botao" type="button" aria-label="Riolando Canno: saiba mais sobre a escola" aria-expanded="false" aria-controls="apoio-riolando">
+              <img src="logos/logo-riolando.jpg" alt="" />
+            </button>
+            <div class="home-logo-tooltip" id="apoio-riolando" role="tooltip" hidden>
+              <strong>PEI Professor Riolando Canno</strong>
+              <p>Nossa escola valoriza a qualidade da aprendizagem e o bem-estar dos estudantes, professores e de toda a equipe. É uma honra representá-la na III Expo Educação Profissional.</p>
+            </div>
+          </li>
         </ul>
       </section>
       <nav class="home-links" aria-label="Outros acessos">
@@ -162,6 +210,38 @@
     saindo = false;
     document.body.classList.remove('saindo');
   });
+</script>
+<script>
+  const logosApoiadores = document.querySelector(".home-logos");
+  if (logosApoiadores) {
+    function fecharBaloesApoiadores() {
+      logosApoiadores.querySelectorAll(".home-logo-botao[aria-expanded='true']").forEach(function (botao) {
+        botao.setAttribute("aria-expanded", "false");
+        botao.closest("li")?.classList.remove("aberto");
+        const balao = document.getElementById(botao.getAttribute("aria-controls"));
+        if (balao) balao.hidden = true;
+      });
+    }
+
+    logosApoiadores.addEventListener("click", function (evento) {
+      const botao = evento.target.closest(".home-logo-botao");
+      if (!botao) return;
+
+      const abrir = botao.getAttribute("aria-expanded") !== "true";
+      fecharBaloesApoiadores();
+      botao.setAttribute("aria-expanded", String(abrir));
+      botao.closest("li")?.classList.toggle("aberto", abrir);
+      const balao = document.getElementById(botao.getAttribute("aria-controls"));
+      if (balao) balao.hidden = !abrir;
+    });
+
+    document.addEventListener("click", function (evento) {
+      if (!evento.target.closest(".home-logo-botao")) fecharBaloesApoiadores();
+    });
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape") fecharBaloesApoiadores();
+    });
+  }
 </script>
 </body>
 </html>

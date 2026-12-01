@@ -112,7 +112,7 @@ body.modo-app.entrada-suave {animation:entradaCardapio 420ms ease both;}
   min-width: 0;
   min-height: 120px;
   place-items: center;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #e4eaf0;
   border-radius: 14px;
   background: #fff;
@@ -321,6 +321,47 @@ body.modo-app.entrada-suave {animation:entradaCardapio 420ms ease both;}
   to { transform: translateX(120%); }
 }
 
+.home-logo-botao {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.home-logos li.aberto { z-index: 10; }
+
+.home-logo-tooltip {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 10px);
+  width: min(320px, calc(100vw - 48px));
+  padding: 14px 16px;
+  border: 1px solid #e8c99a;
+  border-radius: 12px;
+  background: #fffaf0;
+  box-shadow: 0 12px 30px #48291e2b;
+  color: #48291e;
+  text-align: left;
+  font-size: .88rem;
+  line-height: 1.45;
+}
+
+.home-logo-tooltip strong { display: block; margin-bottom: 5px; }
+.home-logo-tooltip p { margin: 0; }
+.home-logos li:nth-child(3n + 1) .home-logo-tooltip { left: 0; }
+.home-logos li:nth-child(3n + 2) .home-logo-tooltip { left: 50%; transform: translateX(-50%); }
+.home-logos li:nth-child(3n) .home-logo-tooltip { right: 0; }
+.dominio-email { width: 100%; margin-top: 4px; padding: 10px 12px; }
+.email-ajuda { margin: 5px 0 12px; color: #64748b; font-size: .82rem; line-height: 1.4; }
+
 @media (max-width: 1019px) {
   .nomes-alunos li { animation-name: nomeAlunoEmTela; }
 }
@@ -329,6 +370,8 @@ body.modo-app.entrada-suave {animation:entradaCardapio 420ms ease both;}
   .home-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .home-logos li { min-height: 101px; border-radius: 11px; }
   .home-logos img { max-height: 86px; padding: 9px; }
+  .home-logos li:nth-child(odd) .home-logo-tooltip { right: auto; left: 0; transform: none; }
+  .home-logos li:nth-child(even) .home-logo-tooltip { right: 0; left: auto; transform: none; }
 }
 
 @media (max-width: 620px) {
