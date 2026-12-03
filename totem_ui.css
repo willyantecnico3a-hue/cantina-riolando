@@ -556,6 +556,19 @@ textarea {
   align-self: start;
 }
 
+.modo-totem .topo-totem .logo-pizza-run-link {
+  display: inline-block;
+  border-radius: 50%;
+  line-height: 0;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.modo-totem .topo-totem .logo-pizza-run-link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
 .modo-totem .topo-totem .logo-pizza-run {
   display: block;
   width: 64px;
