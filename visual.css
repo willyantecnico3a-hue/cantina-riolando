@@ -497,6 +497,25 @@ body.modo-app.entrada-suave {animation:entradaCardapio 420ms ease both;}
 .home-logos li:nth-child(5) img,
 .home-logos li:nth-child(6) img { max-height: 125px; }
 
+.home-logos li:nth-child(5) .home-logo-botao img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  object-fit: contain;
+}
+
+.home-logos li:nth-child(6) .home-logo-botao img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .home-creditos {
   border-color: #efd8b4;
   background: #fff;

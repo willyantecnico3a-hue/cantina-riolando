@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v19-archived-sales";
+const CACHE_VERSION = "cantina-riolando-v20-l3-supporters";
 
 const ARQUIVOS_ESTATICOS = [
   "/",
@@ -18,9 +18,9 @@ const ARQUIVOS_ESTATICOS = [
   "/icons/icon-512.svg",
   "/logos/logo-fabricas.png",
   "/logos/logo-ure-sp.png",
-  "/logos/logo-tecnoserv.jpeg",
   "/logos/logo-clube-campo.png",
-  "/logos/logo-clubao.png",
+  "/logos/logo-clubao-recortada.png",
+  "/logos/logo-l3-telecom.png",
   "/logos/logo-riolando.jpg",
   "/logos/logo-pizzaria.jpg",
   "/logos/logo-cybernova.jpg"
