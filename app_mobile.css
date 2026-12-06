@@ -212,23 +212,30 @@ body.modo-app {
 
 /* Catálogo mobile: navegação e cards inspirados em apps de delivery. */
 .modo-app {
-  --app-verde: #008f5a;
-  --app-azul: #0f4c81;
-  --app-ink: #172b3d;
-  --app-muted: #687b8d;
-  background: #f7f8fa;
+  --app-verde: #27834a;
+  --app-azul: #a91f2b;
+  --app-laranja: #ed8b16;
+  --app-ink: #48291e;
+  --app-muted: #745f50;
+  background: #fff7e8;
+}
+
+body.modo-app {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  background: #fff7e8;
 }
 
 .modo-app .topo-app {
-  min-height: 108px;
-  padding: 18px 18px 20px;
+  min-height: 104px;
+  padding: 16px 18px 18px;
   align-items: flex-start;
-  background: linear-gradient(125deg, #06385f, #0f4c81 66%, #17699c);
+  flex-wrap: nowrap;
+  background: linear-gradient(105deg, #a91f2b, #d93430 54%, #ec8618);
 }
 
 .app-identidade { min-width: 0; }
 .modo-app .app-local { margin: 0 0 5px; font-size: 13px; font-weight: 800; opacity: .9; }
-.modo-app .topo-app h1 { max-width: 290px; font-size: 22px; line-height: 1.12; letter-spacing: -.025em; }
+.modo-app .topo-app h1 { max-width: none; font-size: clamp(19px, 5vw, 24px); line-height: 1.12; letter-spacing: -.025em; }
 
 .modo-app .app-link-pedidos {
   display: grid;
@@ -266,7 +273,7 @@ body.modo-app {
   padding: 19px 19px 16px;
   overflow: hidden;
   border-radius: 20px;
-  background: linear-gradient(135deg, #008f5a, #02ab6c);
+  background: linear-gradient(135deg, #27834a, #1d6b3b);
   color: #ffffff;
   box-shadow: 0 10px 20px rgba(0, 143, 90, .19);
 }
@@ -274,9 +281,9 @@ body.modo-app {
 .app-destaque span { display: block; margin-bottom: 8px; font-size: 10px; font-weight: 900; letter-spacing: .11em; opacity: .88; }
 .app-destaque strong { display: block; font-size: 21px; line-height: 1.16; letter-spacing: -.03em; }
 .app-destaque p { margin: 8px 0 0; font-size: 12px; opacity: .9; }
-.app-destaque-icone { display: grid; place-items: center; width: 76px; height: 76px; margin-right: -7px; border-radius: 27px 27px 8px 27px; background: rgba(255,255,255,.16); font-size: 43px; transform: rotate(-8deg); }
+.app-destaque-icone { display: grid; place-items: center; width: 76px; height: 76px; margin-right: -7px; border-radius: 27px 27px 8px 27px; background: rgba(237,139,22,.24); font-size: 43px; transform: rotate(-8deg); }
 
-.modo-app .app-card-produtos { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.modo-app .app-card-produtos { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .modo-app .topo-produtos-totem { margin: 0 2px 9px; }
 .modo-app .topo-produtos-totem h3 { color: var(--app-ink); font-size: 22px; letter-spacing: -.025em; }
 .modo-app .topo-produtos-totem p { font-size: 13px; color: var(--app-muted); }
@@ -295,14 +302,16 @@ body.modo-app {
   font-size: 15px;
 }
 
-.modo-app .categorias-scroll { top: 0; gap: 8px; margin: 10px -12px 12px; padding: 7px 12px 11px; background: #f7f8fa; }
+.modo-app .categorias-scroll { top: 0; gap: 8px; margin: 10px -12px 12px; padding: 7px 12px 11px; background: #fff7e8; }
+.modo-app .categorias-scroll { scrollbar-width: none; }
+.modo-app .categorias-scroll::-webkit-scrollbar { display: none; }
 .modo-app .categoria-chip { min-width: auto; min-height: 38px; padding: 7px 13px; border: 1px solid #dce3e9; border-radius: 999px; box-shadow: none; font-size: 13px; }
 .modo-app .categoria-chip small { display: none; }
 .modo-app .categoria-chip.ativa { background: var(--app-verde); border-color: var(--app-verde); transform: none; }
 
 .modo-app .produtos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; padding-bottom: 8px; }
-.modo-app .produto-card { min-height: 0; border: 1px solid #e2e7eb; border-radius: 16px; box-shadow: 0 3px 10px rgba(21, 42, 60, .06); }
-.modo-app .produto-imagem-box { height: 116px; }
+.modo-app .produto-card { min-height: 0; border: 1px solid #ead9bd; border-radius: 16px; box-shadow: 0 3px 10px rgba(72, 41, 30, .08); }
+.modo-app .produto-imagem-box { height: 116px; background: #fff1d2; }
 .modo-app .selo-disponivel { display: none; }
 .modo-app .selo-esgotado { top: 8px; left: 8px; padding: 5px 8px; font-size: 10px; }
 .modo-app .produto-info { padding: 10px; }
@@ -316,7 +325,89 @@ body.modo-app {
 .modo-app .btn-produto.esgotado { width: auto; min-width: 0; padding: 0 8px; font-size: 11px; }
 .modo-app .paginacao-produtos { margin-top: 8px; padding: 12px 2px; border: 0; }.modo-app .paginacao-info { font-size: 12px; }.modo-app .pagina-produtos-btn { padding: 8px 9px; border-radius: 9px; font-size: 12px; }
 
-.modo-app .app-carrinho { margin-top: 18px; border: 1px solid #dce5eb; border-radius: 18px; }.modo-app .app-carrinho h2 { color: var(--app-ink); }.modo-app .app-carrinho h3 { background: #e8f8ef; color: #00733f; }
-.modo-app .resumo-carrinho-app { left: 10px; right: 10px; bottom: 10px; min-height: 58px; border-radius: 16px; background: var(--app-azul); box-shadow: 0 10px 26px rgba(6, 56, 95, .28); font-size: 13px; }.modo-app .resumo-carrinho-app.tem-itens { background: var(--app-verde); }
+.modo-app .app-carrinho { margin-top: 18px; border: 1px solid #ead9bd; border-radius: 18px; }.modo-app .app-carrinho h2 { color: var(--app-ink); }.modo-app .app-carrinho h3 { background: #fff1d2; color: #17613e; }
+.modo-app .resumo-carrinho-app { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); min-height: 58px; border-radius: 16px; background: var(--app-verde); box-shadow: 0 10px 26px rgba(39, 131, 74, .3); font-size: 13px; }.modo-app .resumo-carrinho-app.tem-itens { background: var(--app-verde); }
 
 @media (min-width: 560px) { .modo-app .produto-imagem-box { height: 155px; }.modo-app .produtos-grid { gap: 14px; }.modo-app .produto-info { padding: 13px; } }
+
+@media (min-width: 761px) {
+  .modo-app .app-shell {
+    width: min(1380px, 100%);
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+    gap: 18px;
+    padding: 20px;
+  }
+
+  .modo-app .app-instalar {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .modo-app .app-destaque { grid-column: 1 / -1; }
+
+  .modo-app .app-carrinho {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+  }
+
+  .modo-app .resumo-carrinho-app { display: none; }
+}
+
+@media (max-width: 760px) {
+  .modo-app .topo-app {
+    min-height: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px 18px;
+  }
+
+  .modo-app .app-identidade { flex: 1 1 auto; }
+  .modo-app .app-link-pedidos { flex: 0 0 58px; min-width: 58px; }
+  .modo-app .app-shell { width: 100%; padding: 0 12px 18px; }
+  .modo-app .app-instalar { margin: -10px 0 14px; }
+  .modo-app .app-card-produtos { padding: 0 0 12px; }
+  .modo-app .app-card-produtos > h2 { margin: 0 2px 6px; color: var(--app-ink); font-size: 22px; }
+  .modo-app .topo-produtos-totem { margin: 0 2px 10px; align-items: center; }
+  .modo-app .topo-produtos-totem h3 { display: none; }
+  .modo-app .topo-produtos-totem p { margin: 0; color: var(--app-muted); font-size: 13px; }
+  .modo-app .categorias-scroll { position: sticky; z-index: 4; }
+  .modo-app .categoria-chip { min-height: 42px; }
+  .modo-app .app-carrinho {
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid #ead9bd;
+    border-top: 4px solid var(--app-laranja);
+    border-radius: 18px;
+    background: #fff;
+    scroll-margin-top: 16px;
+  }
+  .modo-app .app-carrinho h2 { color: var(--app-ink); }
+  .modo-app .app-carrinho h3 { background: #fff1d2; color: #17613e; }
+  .modo-app .resumo-carrinho-app {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 430px) {
+  .modo-app .topo-app { padding-right: 12px; padding-left: 12px; }
+  .modo-app .app-instalar { flex-direction: row; align-items: center; }
+  .modo-app .app-instalar .btn { flex: 0 0 auto; width: auto; }
+  .modo-app .app-destaque { min-height: 132px; padding: 16px; }
+  .modo-app .app-destaque strong { font-size: clamp(18px, 5vw, 21px); }
+  .modo-app .app-destaque-icone { flex: 0 0 62px; width: 62px; height: 62px; font-size: 36px; }
+}
+
+@media (max-width: 360px) {
+  .modo-app .app-instalar { align-items: stretch; flex-direction: column; }
+  .modo-app .app-instalar .btn { width: 100%; }
+  .modo-app .produtos-grid { grid-template-columns: minmax(0, 1fr); }
+  .modo-app .produto-imagem-box { height: 150px; }
+}

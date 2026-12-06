@@ -430,10 +430,11 @@ function montarEstruturaProdutos() {
   const area = document.getElementById("produtos");
   if (!area) return;
 
+  const tituloCardapio = detectarCanalVenda() === "app" ? "" : "<h3>Cardápio</h3>";
   area.innerHTML = `
     <div class="topo-produtos-totem">
       <div>
-        <h3>Cardápio</h3>
+        ${tituloCardapio}
         <p>Escolha uma categoria e toque em adicionar</p>
       </div>
       <button class="btn-atualizar" onclick="carregarProdutos()">Atualizar</button>
