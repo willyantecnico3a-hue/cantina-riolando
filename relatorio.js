@@ -58,7 +58,7 @@ async function carregarRelatorioConfirmado() {
 
   if (vendas.length === 0) {
     area.innerHTML = `
-      <p>Nenhuma venda com Pix confirmado até o momento.</p>
+      <p>Nenhum pagamento confirmado até o momento.</p>
       <p>Pedidos aguardando pagamento ou expirados não entram neste relatório.</p>
     `;
     return;
@@ -78,9 +78,10 @@ async function carregarRelatorioConfirmado() {
       <p><strong>Cliente:</strong> ${htmlSeguro(pedido.cliente_nome)}</p>
       <p><strong>E-mail:</strong> ${htmlSeguro(pedido.cliente_email || "")}</p>
       <p><strong>Canal:</strong> ${formatarCanalVenda(pedido.canal_venda)}</p>
+      <p><strong>Forma de pagamento:</strong> ${pedido.forma_pagamento === "saldo" ? "Créditos da carteira" : "Pix"}</p>
       <p><strong>Horário da compra:</strong> ${formatarDataHora(pedido.horario_compra)}</p>
       <p><strong>Pagamento confirmado:</strong> ${formatarDataHora(pedido.horario_pagamento_confirmado)}</p>
-      <p><strong>Status:</strong> Pix confirmado</p>
+      <p><strong>Status:</strong> Pagamento confirmado</p>
       <p><strong>Total:</strong> ${formatarMoedaRelatorio(pedido.total)}</p>
 
       <p><strong>Itens:</strong></p>

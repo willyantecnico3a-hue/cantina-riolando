@@ -1,17 +1,22 @@
 let usuarioConta = null;
 let atualizadorPedidos = null;
+let atualizadorRecarga = null;
 
 document.addEventListener("DOMContentLoaded", async function () {
   document.getElementById("botaoGoogle")?.addEventListener("click", entrarComGoogle);
   document.getElementById("botaoSair")?.addEventListener("click", sairDaConta);
   document.getElementById("botaoAtualizarPedidos")?.addEventListener("click", carregarMeusPedidos);
+  document.getElementById("botaoAtualizarCarteira")?.addEventListener("click", carregarCarteira);
+  document.getElementById("botaoRecargaCarteira")?.addEventListener("click", criarRecargaCarteira);
+  document.getElementById("botaoSolicitarCodigoPin")?.addEventListener("click", solicitarCodigoPin);
+  document.getElementById("formAlterarPin")?.addEventListener("submit", confirmarTrocaPin);
 
-  const { data, error } = await db.auth.getUser();
+  const { data, error } = await db.auth.getSession();
   if (error) {
     console.error("Erro ao recuperar sessão do cliente:", error);
     return;
   }
-  if (data?.user) mostrarConta(data.user);
+  if (data?.session?.user) mostrarConta(data.session.user);
 
   db.auth.onAuthStateChange(function (_event, session) {
     if (session?.user) {
@@ -54,8 +59,198 @@ function mostrarConta(usuario) {
   document.getElementById("emailUsuario").textContent = usuario.email || "";
   document.getElementById("avatarUsuario").textContent = nome.charAt(0).toUpperCase();
   carregarMeusPedidos();
+  carregarCarteira();
   pararAtualizacaoPedidos();
   atualizadorPedidos = window.setInterval(carregarMeusPedidos, 15000);
+}
+
+async function carregarCarteira() {
+  const status = document.getElementById("statusCarteira");
+  const historico = document.getElementById("historicoCarteira");
+  if (!usuarioConta?.email || !status || !historico) return;
+  status.textContent = "Consultando sua conta...";
+  historico.innerHTML = '<div class="conta-carregando">Carregando movimentações...</div>';
+
+  const { data: conta, error: erroConta } = await db.rpc("wallet_my_account");
+  if (erroConta) {
+    console.error("Erro ao consultar carteira:", erroConta);
+    status.textContent = "Não foi possível consultar a carteira.";
+    historico.innerHTML = '<div class="conta-vazio">Tente atualizar novamente mais tarde.</div>';
+    return;
+  }
+  if (!conta?.linked) {
+    status.textContent = "Sua conta ainda não foi vinculada pela equipe da cantina.";
+    document.getElementById("saldoCarteira").textContent = formatarMoedaCliente(0);
+    historico.innerHTML = '<div class="conta-vazio">Procure a equipe da cantina para validar seu e-mail e RA.</div>';
+    return;
+  }
+
+  document.getElementById("saldoCarteira").textContent = formatarMoedaCliente(conta.balance);
+  status.textContent = `Conta vinculada para ${conta.student_name}.`;
+  const { data, error } = await db.rpc("wallet_my_history", { p_limit: 100 });
+  if (error) {
+    console.error("Erro ao carregar histórico da carteira:", error);
+    historico.innerHTML = '<div class="conta-vazio">Não foi possível carregar o histórico agora.</div>';
+    return;
+  }
+  if (!data?.length) {
+    historico.innerHTML = '<div class="conta-vazio">Ainda não há movimentações na carteira.</div>';
+    return;
+  }
+  historico.innerHTML = data.map((item) => {
+    const positivo = Number(item.amount) > 0;
+    const descricao = escaparHtml(item.description || (positivo ? "Crédito" : "Compra"));
+    const itens = (item.items || []).map((produto) =>
+      `${Number(produto.quantity || 0)}x ${escaparHtml(produto.name || "Produto")}`
+    ).join(" · ");
+    return `<article class="movimento-carteira">
+      <div class="movimento-carteira-topo"><span>${descricao}</span>
+      <strong class="${positivo ? "movimento-positivo" : "movimento-negativo"}">${positivo ? "+" : ""}${formatarMoedaCliente(item.amount)}</strong></div>
+      ${itens ? `<p>${itens}</p>` : ""}
+      <small>${formatarData(item.created_at)} · Saldo: ${formatarMoedaCliente(item.balance_after)}</small>
+    </article>`;
+  }).join("");
+}
+
+async function criarRecargaCarteira() {
+  const botao = document.getElementById("botaoRecargaCarteira");
+  const resultado = document.getElementById("pixRecargaCarteira");
+  const ra = document.getElementById("raCarteira").value.trim();
+  const amount = Number(document.getElementById("valorRecarga").value);
+  if (!ra || !Number.isFinite(amount) || amount <= 0) {
+    resultado.textContent = "Informe um RA válido e um valor de recarga maior que zero.";
+    return;
+  }
+  botao.disabled = true;
+  resultado.textContent = "Gerando Pix da recarga...";
+  try {
+    const data = await chamarApiCarteira({
+      action: "create_topup",
+      email: usuarioConta.email,
+      ra,
+      amount,
+      idempotency_key: criarUuid()
+    });
+    mostrarPixRecarga(resultado, data);
+    if (data.topup_id && !data.paid) acompanharRecarga(data.topup_id, usuarioConta.email, ra);
+  } catch (error) {
+    resultado.textContent = error.message;
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+function mostrarPixRecarga(area, data) {
+  if (data.paid) {
+    area.innerHTML = '<div class="pix-recarga"><strong>Recarga já confirmada.</strong></div>';
+    carregarCarteira();
+    return;
+  }
+  const imagem = data.qr_code_base64
+    ? `<img alt="QR Code Pix da recarga" src="data:image/png;base64,${escaparHtml(data.qr_code_base64)}">`
+    : "";
+  const codigo = data.qr_code || "";
+  area.innerHTML = `<div class="pix-recarga"><strong>Pix de ${formatarMoedaCliente(data.amount)}</strong>
+    ${imagem}<label for="codigoPixRecarga">Pix copia e cola</label>
+    <textarea id="codigoPixRecarga" readonly>${escaparHtml(codigo)}</textarea>
+    <button class="btn" type="button" id="copiarPixRecarga">Copiar código Pix</button>
+    ${data.ticket_url ? `<p><a href="${escaparHtml(data.ticket_url)}" target="_blank" rel="noopener noreferrer">Abrir pagamento</a></p>` : ""}
+    <p id="statusRecarga" role="status">Aguardando confirmação do pagamento...</p></div>`;
+  document.getElementById("copiarPixRecarga")?.addEventListener("click", async function () {
+    try {
+      await navigator.clipboard.writeText(codigo);
+      this.textContent = "Código copiado";
+    } catch (error) {
+      console.error("Falha ao copiar Pix:", error);
+      document.getElementById("codigoPixRecarga").select();
+    }
+  });
+}
+
+function acompanharRecarga(topupId, email, ra) {
+  if (atualizadorRecarga) window.clearTimeout(atualizadorRecarga);
+  let tentativas = 0;
+  const verificar = async function () {
+    if (tentativas++ >= 120) return;
+    try {
+      const data = await chamarApiCarteira({ action: "topup_status", topup_id: topupId, email, ra });
+      if (data.status === "approved") {
+        const status = document.getElementById("statusRecarga");
+        if (status) status.textContent = "Pagamento confirmado. Seus créditos estão disponíveis.";
+        await carregarCarteira();
+        return;
+      }
+      if (data.status === "rejected" || data.status === "expired") {
+        const status = document.getElementById("statusRecarga");
+        if (status) status.textContent = "Esta cobrança não está mais ativa. Gere uma nova recarga.";
+        return;
+      }
+    } catch (error) {
+      console.error("Falha ao atualizar status da recarga:", error);
+    }
+    atualizadorRecarga = window.setTimeout(verificar, 5000);
+  };
+  verificar();
+}
+
+async function solicitarCodigoPin() {
+  const mensagem = document.getElementById("mensagemPin");
+  const botao = document.getElementById("botaoSolicitarCodigoPin");
+  botao.disabled = true;
+  mensagem.hidden = false;
+  mensagem.textContent = "Enviando código...";
+  try {
+    await chamarApiCarteira({ action: "request_pin_change" }, true);
+    document.getElementById("formAlterarPin").hidden = false;
+    mensagem.textContent = "Código enviado para o e-mail da sua conta.";
+  } catch (error) {
+    mensagem.textContent = error.message;
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+async function confirmarTrocaPin(event) {
+  event.preventDefault();
+  const mensagem = document.getElementById("mensagemPin");
+  const code = document.getElementById("codigoPin").value.trim();
+  const pin = document.getElementById("novoPin").value;
+  mensagem.hidden = false;
+  mensagem.textContent = "Validando código...";
+  try {
+    await chamarApiCarteira({ action: "change_pin", code, pin }, true);
+    mensagem.textContent = "Senha de pagamento alterada com sucesso.";
+    event.target.reset();
+    event.target.hidden = true;
+    carregarCarteira();
+  } catch (error) {
+    mensagem.textContent = error.message;
+  }
+}
+
+async function chamarApiCarteira(payload, autenticado) {
+  const headers = { "Content-Type": "application/json" };
+  if (autenticado) {
+    const { data, error } = await db.auth.getSession();
+    if (error || !data.session?.access_token) throw new Error("Entre novamente para validar sua conta.");
+    headers.Authorization = `Bearer ${data.session.access_token}`;
+  }
+  const response = await fetch("/api/wallet", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
+  return data;
+}
+
+function criarUuid() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === "x" ? r : (r & 3 | 8)).toString(16);
+  });
 }
 
 async function carregarMeusPedidos() {
@@ -65,7 +260,7 @@ async function carregarMeusPedidos() {
 
   const { data, error } = await db
     .from("pedidos")
-    .select("id, numero_pedido, cliente_nome, total, status, status_pagamento, canal_venda, created_at, pago_em, horario_pagamento_confirmado, itens_pedido(produto_nome, quantidade, subtotal)")
+    .select("id, numero_pedido, cliente_nome, total, status, status_pagamento, canal_venda, forma_pagamento, created_at, pago_em, horario_pagamento_confirmado, itens_pedido(produto_nome, quantidade, subtotal)")
     .eq("cliente_email", usuarioConta.email.trim().toLowerCase())
     .order("created_at", { ascending: false });
 
@@ -112,7 +307,7 @@ function renderizarPedidoCliente(pedido) {
       </div>
       <div class="pedido-cliente-rodape">
         <span class="status-cliente status-${status.chave}"><i></i>${status.texto}</span>
-        <span class="pedido-canal">${pedido.canal_venda === "totem" ? "Totem" : "Aplicativo"}</span>
+        <span class="pedido-canal">${pedido.canal_venda === "totem" ? "Totem" : "Aplicativo"} · ${pedido.forma_pagamento === "saldo" ? "Créditos" : "Pix"}</span>
       </div>
     </article>`;
 }

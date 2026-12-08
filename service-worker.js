@@ -1,4 +1,4 @@
-const CACHE_VERSION = "cantina-riolando-v22-app-mobile";
+const CACHE_VERSION = "cantina-riolando-v23-carteira-creditos";
 
 const ARQUIVOS_ESTATICOS = [
   "/",

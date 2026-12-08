@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await carregarProdutosAdmin();
   await carregarRelatorios();
   await carregarPedidosArquivados();
+  await carregarCarteiraAdmin();
 });
 
 function moeda(valor) {
@@ -35,9 +36,117 @@ function mostrarAbaAdmin(nomeAba) {
   });
 
   document.querySelectorAll(".admin-tab").forEach((botao) => {
-    const texto = botao.textContent.trim().toLowerCase();
-    botao.classList.toggle("ativa", texto === nomeAba);
+    botao.classList.toggle("ativa", botao.dataset.adminTab === nomeAba);
   });
+}
+
+async function vincularAlunoCarteira() {
+  const status = document.getElementById("statusCarteiraAdmin");
+  status.textContent = "Vinculando conta...";
+  const { data, error } = await db.rpc("wallet_admin_upsert_student", {
+    p_student_name: document.getElementById("carteiraNomeAluno").value.trim(),
+    p_email: document.getElementById("carteiraEmailAluno").value.trim(),
+    p_ra: document.getElementById("carteiraRaAluno").value.trim()
+  });
+  if (error) {
+    console.error("Erro ao vincular conta de créditos:", error);
+    status.textContent = `Não foi possível vincular: ${error.message}`;
+    return;
+  }
+  status.textContent = `Conta vinculada para ${data.student_name}.`;
+  document.getElementById("carteiraNomeAluno").value = "";
+  document.getElementById("carteiraEmailAluno").value = "";
+  document.getElementById("carteiraRaAluno").value = "";
+  await carregarCarteiraAdmin();
+}
+
+async function carregarCarteiraAdmin() {
+  const contasEl = document.getElementById("listaContasCarteira");
+  if (!contasEl) return;
+  contasEl.innerHTML = "<p>Carregando contas...</p>";
+  const [contas, movimentos, emails] = await Promise.all([
+    db.rpc("wallet_admin_list_accounts"),
+    db.rpc("wallet_admin_list_activity", { p_limit: 200 }),
+    db.rpc("wallet_admin_list_email_queue", { p_limit: 200 })
+  ]);
+  const falha = [contas, movimentos, emails].find((item) => item.error);
+  if (falha) {
+    console.error("Erro ao carregar painel de carteira:", falha.error);
+    contasEl.innerHTML = `<p class="erro">Não foi possível carregar: ${escaparTextoAdmin(falha.error.message)}</p>`;
+    return;
+  }
+  contasEl.innerHTML = (contas.data || []).map((conta) => `
+    <article class="pedido-arquivado">
+      <div><h3>${escaparTextoAdmin(conta.student_name)}</h3>
+        <p>${escaparTextoAdmin(conta.email)} · RA ${escaparTextoAdmin(conta.ra)}</p>
+        <p><strong>Saldo:</strong> ${moeda(conta.balance)} · PIN ${conta.pin_configured ? "configurado" : "pendente"}</p>
+        <p><strong>Status:</strong> ${conta.active ? "Ativa" : "Bloqueada"}</p></div>
+      <button class="btn ${conta.active ? "alerta" : "principal"}" type="button"
+        onclick="alternarContaCarteira('${conta.id}', ${!conta.active})">${conta.active ? "Bloquear" : "Ativar"}</button>
+    </article>`).join("") || "<p>Nenhuma conta vinculada.</p>";
+  document.getElementById("listaMovimentosCarteira").innerHTML = (movimentos.data || []).map((item) => {
+    const compra = item.kind === "purchase";
+    const estornavel = compra && Number(item.amount) < 0;
+    return `<article class="pedido-arquivado"><div>
+      <h3>${escaparTextoAdmin(item.student_name)} · ${escaparTextoAdmin(item.kind)}</h3>
+      <p>${escaparTextoAdmin(item.email)} · RA ${escaparTextoAdmin(item.ra)}</p>
+      <p>${escaparTextoAdmin(item.description || "")} · ${new Date(item.created_at).toLocaleString("pt-BR")}</p>
+      <p><strong>${moeda(item.amount)}</strong> · saldo após: ${moeda(item.balance_after)}</p></div>
+      ${estornavel ? `<button class="btn alerta" type="button" onclick="estornarCompraCarteira('${item.id}', ${Math.abs(Number(item.amount))})">Estornar</button>` : ""}
+    </article>`;
+  }).join("") || "<p>Nenhuma movimentação.</p>";
+  document.getElementById("filaEmailsCarteira").innerHTML = (emails.data || []).map((job) => `
+    <article class="pedido-arquivado"><div><h3>${escaparTextoAdmin(job.event_type)} · ${escaparTextoAdmin(job.status)}</h3>
+      <p>${escaparTextoAdmin(job.student_name)} · ${escaparTextoAdmin(job.recipient)}</p>
+      ${job.last_error ? `<p class="erro">${escaparTextoAdmin(job.last_error)}</p>` : ""}</div>
+      ${job.status !== "sent" ? `<button class="btn" type="button" onclick="reenviarEmailCarteira('${job.id}')">Tentar novamente</button>` : ""}
+    </article>`).join("") || "<p>Nenhuma notificação.</p>";
+}
+
+async function alternarContaCarteira(id, ativa) {
+  const { error } = await db.rpc("wallet_admin_set_active", { p_account_id: id, p_active: ativa });
+  if (error) {
+    alert(`Não foi possível atualizar a conta: ${error.message}`);
+    return;
+  }
+  await carregarCarteiraAdmin();
+}
+
+async function estornarCompraCarteira(id, amount) {
+  const reason = prompt("Informe o motivo do estorno:");
+  if (!reason?.trim()) return;
+  if (!confirm(`Confirmar estorno de ${moeda(amount)}?`)) return;
+  try {
+    await chamarApiAdminCarteira({ action: "admin_refund", transaction_id: id, amount, reason: reason.trim() });
+    await carregarCarteiraAdmin();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function reenviarEmailCarteira(id) {
+  try {
+    await chamarApiAdminCarteira({ action: "admin_retry_email", email_id: id });
+    await carregarCarteiraAdmin();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function chamarApiAdminCarteira(payload) {
+  const { data, error } = await db.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error("Sua sessão expirou. Entre novamente.");
+  const response = await fetch("/api/wallet", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${data.session.access_token}`
+    },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.error || "A operação não foi concluída.");
+  return result;
 }
 
 async function obterConfiguracaoAtual() {
@@ -425,3 +534,8 @@ window.carregarPedidosArquivados = carregarPedidosArquivados;
 window.desarquivarPedido = desarquivarPedido;
 window.excluirPedidoArquivado = excluirPedidoArquivado;
 window.pedidoFoiPago = pedidoFoiPago;
+window.carregarCarteiraAdmin = carregarCarteiraAdmin;
+window.vincularAlunoCarteira = vincularAlunoCarteira;
+window.alternarContaCarteira = alternarContaCarteira;
+window.estornarCompraCarteira = estornarCompraCarteira;
+window.reenviarEmailCarteira = reenviarEmailCarteira;

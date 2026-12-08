@@ -25,10 +25,11 @@
 
   <main class="admin-page">
     <nav class="admin-tabs" aria-label="Secoes do painel">
-      <button class="admin-tab ativa" type="button" onclick="mostrarAbaAdmin('produtos')">Produtos</button>
-      <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('relatorios')">Relatorios</button>
-      <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('arquivados')">Arquivados</button>
-      <button class="admin-tab" type="button" onclick="mostrarAbaAdmin('configuracoes')">Configuracoes</button>
+      <button class="admin-tab ativa" data-admin-tab="produtos" type="button" onclick="mostrarAbaAdmin('produtos')">Produtos</button>
+      <button class="admin-tab" data-admin-tab="relatorios" type="button" onclick="mostrarAbaAdmin('relatorios')">Relatorios</button>
+      <button class="admin-tab" data-admin-tab="arquivados" type="button" onclick="mostrarAbaAdmin('arquivados')">Arquivados</button>
+      <button class="admin-tab" data-admin-tab="carteira" type="button" onclick="mostrarAbaAdmin('carteira')">Carteira de créditos</button>
+      <button class="admin-tab" data-admin-tab="configuracoes" type="button" onclick="mostrarAbaAdmin('configuracoes')">Configuracoes</button>
     </nav>
 
     <section class="admin-secao ativa" data-admin-section="produtos">
@@ -86,7 +87,7 @@
         <section class="card grande">
           <h2>Relatorio de vendas confirmadas</h2>
           <p>
-            Este relatorio soma somente pagamentos Pix confirmados.
+            Este relatorio soma somente pagamentos confirmados via Pix ou créditos.
             Pedidos aguardando pagamento ou expirados nao entram no total.
           </p>
 
@@ -124,6 +125,36 @@
           <div id="listaPedidosArquivados" class="lista lista-pedidos-arquivados">
             <p>Carregando vendas arquivadas...</p>
           </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="admin-secao" data-admin-section="carteira">
+      <div class="admin-grid">
+        <section class="card">
+          <h2>Vincular conta do aluno</h2>
+          <p>Confira o e-mail e o RA antes de vincular a conta.</p>
+          <label for="carteiraNomeAluno">Nome do aluno</label>
+          <input id="carteiraNomeAluno" autocomplete="name" required />
+          <label for="carteiraEmailAluno">E-mail confirmado</label>
+          <input id="carteiraEmailAluno" type="email" autocomplete="email" required />
+          <label for="carteiraRaAluno">RA</label>
+          <input id="carteiraRaAluno" inputmode="numeric" autocomplete="off" required />
+          <button class="btn principal" type="button" onclick="vincularAlunoCarteira()">Vincular aluno</button>
+          <p id="statusCarteiraAdmin" role="status"></p>
+        </section>
+        <section class="card grande">
+          <h2>Contas e saldos</h2>
+          <button class="btn" type="button" onclick="carregarCarteiraAdmin()">Atualizar carteira</button>
+          <div id="listaContasCarteira" class="lista"></div>
+        </section>
+        <section class="card grande">
+          <h2>Movimentações e estornos</h2>
+          <div id="listaMovimentosCarteira" class="lista"></div>
+        </section>
+        <section class="card grande">
+          <h2>Notificações por e-mail</h2>
+          <div id="filaEmailsCarteira" class="lista"></div>
         </section>
       </div>
     </section>

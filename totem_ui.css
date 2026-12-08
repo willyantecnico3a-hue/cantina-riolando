@@ -950,3 +950,4 @@ textarea {
   .pagamento-totem-painel { min-height: calc(100vh - 28px); padding: 28px 20px; border-radius: 22px; }
   .pagamento-totem-qr-box { width: min(260px, 78vw); height: min(260px, 78vw); }
 }
+dialog.dialogo-pin { width: min(440px, calc(100% - 28px)); border: 0; border-radius: 20px; padding: 24px; box-shadow: 0 18px 60px rgba(0,0,0,.3); }dialog.dialogo-pin::backdrop { background: rgba(15,27,42,.65); }dialog.dialogo-pin h2 { margin-top: 0; }dialog.dialogo-pin form { display: grid; gap: 12px; }dialog.dialogo-pin input { min-height: 52px; border: 1px solid #ccd5de; border-radius: 10px; padding: 12px; font-size: 22px; letter-spacing: .3em; text-align: center; }#erroPinTotem { color: #b42318; min-height: 1.2em; }#areaRecargaTotem { padding-top: 14px; }#areaRecargaTotem > label,#areaRecargaTotem > input { display: block; width: 100%; margin-bottom: 8px; }

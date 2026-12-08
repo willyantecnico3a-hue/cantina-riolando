@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#008f5a" />
-  <title>Meus pedidos | Cantina Riolando</title>
+  <title>Minha conta | Cantina Riolando</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="conta_mobile.css" />
 </head>
@@ -37,6 +37,43 @@
         <button id="botaoSair" class="conta-sair" type="button">Sair</button>
       </div>
 
+      <section class="conta-creditos" aria-labelledby="tituloCreditos">
+        <p class="conta-etiqueta">CARTEIRA DA CANTINA</p>
+        <h2 id="tituloCreditos">Meus créditos</h2>
+        <p id="statusCarteira" class="conta-atualizacao" aria-live="polite">Consultando sua conta...</p>
+        <strong id="saldoCarteira" class="saldo-carteira">R$ 0,00</strong>
+        <div class="conta-formulario">
+          <label for="raCarteira">RA do aluno</label>
+          <input id="raCarteira" inputmode="numeric" autocomplete="off" placeholder="Informe seu RA" />
+          <label for="valorRecarga">Valor da recarga (R$)</label>
+          <input id="valorRecarga" type="number" min="1" max="999999" step="0.01" value="20.00" />
+          <button id="botaoRecargaCarteira" class="btn principal" type="button">Carregar via Pix</button>
+        </div>
+        <div id="pixRecargaCarteira" class="resultado" aria-live="polite"></div>
+      </section>
+
+      <section class="conta-creditos">
+        <h2>Senha de pagamento</h2>
+        <p class="conta-atualizacao">Enviaremos um código de confirmação para seu e-mail cadastrado.</p>
+        <button id="botaoSolicitarCodigoPin" class="btn" type="button">Enviar código para trocar senha</button>
+        <form id="formAlterarPin" class="conta-formulario" hidden>
+          <label for="codigoPin">Código recebido por e-mail</label>
+          <input id="codigoPin" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" required />
+          <label for="novoPin">Nova senha (6 números)</label>
+          <input id="novoPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required />
+          <button class="btn principal" type="submit">Confirmar nova senha</button>
+        </form>
+        <p id="mensagemPin" class="conta-mensagem" role="status" hidden></p>
+      </section>
+
+      <section class="conta-creditos">
+        <div class="conta-titulo-pedidos">
+          <div><p class="conta-etiqueta">MOVIMENTAÇÕES</p><h2>Histórico da carteira</h2></div>
+          <button id="botaoAtualizarCarteira" class="conta-atualizar" type="button" aria-label="Atualizar carteira">↻</button>
+        </div>
+        <div id="historicoCarteira" class="lista-meus-pedidos" aria-live="polite"></div>
+      </section>
+
       <div class="conta-titulo-pedidos">
         <div>
           <p class="conta-etiqueta">SEUS PEDIDOS</p>
@@ -53,7 +90,7 @@
 
   <nav class="conta-navegacao" aria-label="Navegação principal">
     <a href="app.html"><span>⌂</span> Cardápio</a>
-    <a class="ativa" href="minha-conta.html"><span>◷</span> Pedidos</a>
+    <a class="ativa" href="minha-conta.html"><span>◷</span> Conta</a>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

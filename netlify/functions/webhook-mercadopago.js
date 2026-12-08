@@ -2,6 +2,7 @@
    netlify/functions/webhook-mercadopago.js
    Webhook de confirmação automática do Pix.
 ========================================================= */
+const wallet = require("./wallet");
 
 exports.handler = async function (event) {
   try {
@@ -85,6 +86,58 @@ exports.handler = async function (event) {
     const statusDetail = pagamento.status_detail || null;
     const externalReference = pagamento.external_reference || null;
     const valorPago = pagamento.transaction_amount || pagamento.total_paid_amount || null;
+
+    if (typeof externalReference === "string" && externalReference.startsWith("wallet_topup:")) {
+      const topupId = externalReference.slice("wallet_topup:".length);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topupId)) {
+        return resposta(400, { ok: false, erro: "Referência de recarga inválida." });
+      }
+
+      if (statusPagamento !== "approved") {
+        const statusRecarga = statusPagamento === "rejected"
+          ? "rejected"
+          : statusPagamento === "cancelled" || statusPagamento === "expired"
+            ? "expired"
+            : "pending";
+        const updateResponse = await fetch(
+          `${SUPABASE_URL}/rest/v1/wallet_topups?id=eq.${encodeURIComponent(topupId)}&mercado_pago_payment_id=eq.${encodeURIComponent(String(paymentId))}`,
+          {
+            method: "PATCH",
+            headers: {
+              ...headersSupabase(SUPABASE_SERVICE_ROLE_KEY),
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({
+              status: statusRecarga,
+              payment_status: statusPagamento
+            })
+          }
+        );
+        if (!updateResponse.ok) {
+          return resposta(500, { ok: false, erro: "Não foi possível atualizar o status da recarga." });
+        }
+        return resposta(200, {
+          ok: true,
+          mensagem: "Status da recarga atualizado.",
+          paymentId,
+          statusPagamento
+        });
+      }
+
+      const creditada = await wallet.rpc("wallet_confirm_topup", {
+        p_topup_id: topupId,
+        p_payment_id: String(paymentId),
+        p_amount: valorPago
+      });
+      const emailStatus = await wallet.safelyProcessEmailKey(`topup:${topupId}`);
+      return resposta(200, {
+        ok: true,
+        mensagem: creditada.credited ? "Recarga confirmada e créditos liberados." : "Recarga já processada.",
+        topupId,
+        credited: Boolean(creditada.credited),
+        emailStatus
+      });
+    }
 
     await atualizarPedido({
       SUPABASE_URL,

@@ -15,6 +15,8 @@ let pedidoGatewayEmAndamento = null;
 let temporizadorInatividadeTotem = null;
 let monitorInatividadeTotemIniciado = false;
 let pagamentoPixPendenteTotem = false;
+let monitorRecargaTotem = null;
+let pagamentoCreditosEmAndamento = false;
 
 const CATEGORIAS_PADRAO = ["Todos", "Bebidas", "Lanches", "Bolos", "Doces", "Salgados", "Combos", "Outros"];
 // No totem, mostrar um catálogo maior evita áreas vazias em telas amplas.
@@ -22,6 +24,7 @@ const PRODUTOS_POR_PAGINA = window.location.pathname.toLowerCase().includes("tot
 
 async function iniciarPaginaCantina() {
   inicializarTecladoTotem();
+  inicializarCarteiraTotem();
   inicializarDominioEmail();
   iniciarMonitorInatividadeTotem();
   try { prepararPwa(); } catch (erro) { console.warn("PWA:", erro); }
@@ -32,6 +35,202 @@ async function iniciarPaginaCantina() {
     console.error("Falha ao iniciar cardápio:", erro);
     mostrarFalhaCardapio();
   }
+}
+
+function inicializarCarteiraTotem() {
+  const form = document.getElementById("formPinTotem");
+  if (!form) return;
+  document.getElementById("dialogoPinTotem").addEventListener("close", function () {
+    if (typeof window.fecharTecladoTotem === "function") window.fecharTecladoTotem();
+  });
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    await confirmarPagamentoCreditosTotem();
+  });
+}
+
+async function pagarComCreditosTotem() {
+  const email = document.getElementById("clienteEmail")?.value.trim();
+  const ra = document.getElementById("clienteRa")?.value.trim();
+  const resultado = document.getElementById("resultadoPedido");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !ra) {
+    resultado.textContent = "Informe um e-mail válido e o RA do aluno.";
+    return;
+  }
+  if (!carrinho.length) {
+    resultado.textContent = "Adicione pelo menos um produto ao pedido.";
+    return;
+  }
+  try {
+    const conta = await chamarApiTotemCarteira({ action: "account_status", email, ra });
+    if (!conta.found) {
+      resultado.innerHTML = '<p>Não encontramos uma conta vinculada a esse e-mail e RA. Confira os dados com a equipe ou pague via Pix.</p><button class="btn principal" type="button" onclick="finalizarPedido()">Pagar pedido via Pix</button>';
+      return;
+    }
+    const total = carrinho.reduce((soma, item) => soma + Number(item.preco || 0) * Number(item.quantidade || 0), 0);
+    if (Number(conta.balance) < total) {
+      resultado.innerHTML = `<p>Saldo disponível: <strong>${formatarMoedaLocal(conta.balance)}</strong>. O pedido custa <strong>${formatarMoedaLocal(total)}</strong>.</p><p>Você pode pagar este pedido via Pix ou carregar créditos.</p><button class="btn principal" type="button" onclick="finalizarPedido()">Pagar pedido via Pix</button><button class="btn" type="button" onclick="abrirRecargaTotem()">Recarregar créditos via Pix</button>`;
+      return;
+    }
+    if (!conta.pin_configured) {
+      resultado.innerHTML = '<p>Configure sua senha de pagamento na área Minha Conta antes de usar os créditos.</p><a class="btn" href="minha-conta.html">Abrir Minha Conta</a>';
+      return;
+    }
+    document.getElementById("erroPinTotem").textContent = "";
+    document.getElementById("pinPagamentoTotem").value = "";
+    document.getElementById("dialogoPinTotem").showModal();
+  } catch (error) {
+    resultado.textContent = error.message;
+  }
+}
+
+async function confirmarPagamentoCreditosTotem() {
+  if (pagamentoCreditosEmAndamento) return;
+  const form = document.getElementById("formPinTotem");
+  const botao = form.querySelector('button[type="submit"]');
+  const resultado = document.getElementById("resultadoPedido");
+  const email = document.getElementById("clienteEmail").value.trim();
+  const ra = document.getElementById("clienteRa").value.trim();
+  const pin = document.getElementById("pinPagamentoTotem").value;
+  pagamentoCreditosEmAndamento = true;
+  botao.disabled = true;
+  document.getElementById("erroPinTotem").textContent = "Processando pagamento...";
+  try {
+    const data = await chamarApiTotemCarteira({
+      action: "purchase",
+      email,
+      ra,
+      pin,
+      idempotency_key: criarUuidCarteira(),
+      turno: obterTurnoAtualLocal(),
+      itens: carrinho.map((item) => ({ produto_id: item.id, quantidade: Number(item.quantidade) }))
+    });
+    if (!data.ok) {
+      if (data.status === "insufficient_balance") {
+        document.getElementById("dialogoPinTotem").close();
+        resultado.innerHTML = `<p>Saldo insuficiente: ${formatarMoedaLocal(data.balance)} disponível; pedido de ${formatarMoedaLocal(data.required)}.</p><button class="btn principal" type="button" onclick="finalizarPedido()">Pagar pedido via Pix</button><button class="btn" type="button" onclick="abrirRecargaTotem()">Recarregar créditos via Pix</button>`;
+      } else {
+        document.getElementById("erroPinTotem").textContent = {
+          invalid_pin: "Senha incorreta. Tente novamente.",
+          pin_locked: "Senha bloqueada temporariamente. Tente novamente mais tarde.",
+          pin_not_configured: "Cadastre sua senha na área Minha Conta.",
+          wallet_account_not_found: "Conta não localizada. Confira o e-mail e o RA.",
+          insufficient_stock: "O estoque mudou. Revise seu pedido."
+        }[data.status] || "Não foi possível concluir o pagamento.";
+      }
+      return;
+    }
+    document.getElementById("dialogoPinTotem").close();
+    carrinho = [];
+    renderizarCarrinho();
+    resultado.innerHTML = `<div class="resultado-pedido"><h3>Pagamento aprovado</h3><p>Pedido nº ${htmlSeguro(data.order_number)} pago com créditos.</p><p>Saldo disponível: <strong>${formatarMoedaLocal(data.balance)}</strong></p><p>O comprovante foi enviado para o e-mail cadastrado.</p></div>`;
+  } catch (error) {
+    document.getElementById("erroPinTotem").textContent = error.message;
+  } finally {
+    pagamentoCreditosEmAndamento = false;
+    botao.disabled = false;
+  }
+}
+
+function abrirRecargaTotem() {
+  const area = document.getElementById("areaRecargaTotem");
+  if (!area) return;
+  area.hidden = false;
+  area.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function gerarRecargaTotem() {
+  const email = document.getElementById("clienteEmail")?.value.trim();
+  const ra = document.getElementById("clienteRa")?.value.trim();
+  const amount = Number(document.getElementById("valorRecargaTotem")?.value);
+  const area = document.getElementById("pixRecargaTotem");
+  if (!email || !ra || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isFinite(amount) || amount <= 0) {
+    area.textContent = "Informe um e-mail válido, o RA do aluno e um valor maior que zero.";
+    return;
+  }
+  area.textContent = "Gerando Pix da recarga...";
+  definirPixPendenteTotem(true);
+  try {
+    const data = await chamarApiTotemCarteira({
+      action: "create_topup",
+      email,
+      ra,
+      amount,
+      idempotency_key: criarUuidCarteira()
+    });
+    if (data.paid) {
+      area.textContent = "Essa recarga já foi paga.";
+      return;
+    }
+    const image = data.qr_code_base64
+      ? `<img alt="QR Code Pix da recarga" src="data:image/png;base64,${htmlSeguro(data.qr_code_base64)}" style="display:block;width:min(220px,100%);margin:10px auto">`
+      : "";
+    area.innerHTML = `<div class="pix-recarga"><strong>Recarga de ${formatarMoedaLocal(data.amount)}</strong>${image}<label for="pixRecargaTextoTotem">Pix copia e cola</label><textarea id="pixRecargaTextoTotem" readonly>${htmlSeguro(data.qr_code || "")}</textarea><button class="btn" type="button" onclick="copiarPixRecargaTotem()">Copiar Pix</button><p id="statusRecargaTotem">Aguardando confirmação do pagamento...</p>${data.ticket_url ? `<a href="${htmlSeguro(data.ticket_url)}" target="_blank" rel="noopener noreferrer">Abrir pagamento</a>` : ""}</div>`;
+    verificarRecargaTotem(data.topup_id, email, ra);
+  } catch (error) {
+    definirPixPendenteTotem(false);
+    area.textContent = error.message;
+  }
+}
+
+async function copiarPixRecargaTotem() {
+  const codigo = document.getElementById("pixRecargaTextoTotem")?.value;
+  if (!codigo) return;
+  try {
+    await navigator.clipboard.writeText(codigo);
+    document.getElementById("statusRecargaTotem").textContent = "Código Pix copiado. Aguardando pagamento...";
+  } catch (error) {
+    console.error("Falha ao copiar Pix da recarga:", error);
+    document.getElementById("pixRecargaTextoTotem").select();
+  }
+}
+
+function verificarRecargaTotem(topupId, email, ra) {
+  if (monitorRecargaTotem) window.clearInterval(monitorRecargaTotem);
+  let tentativas = 0;
+  monitorRecargaTotem = window.setInterval(async function () {
+    tentativas += 1;
+    if (tentativas > 120) {
+      window.clearInterval(monitorRecargaTotem);
+      definirPixPendenteTotem(false);
+      return;
+    }
+    try {
+      const data = await chamarApiTotemCarteira({ action: "topup_status", topup_id: topupId, email, ra });
+      if (data.status === "approved") {
+        window.clearInterval(monitorRecargaTotem);
+        document.getElementById("statusRecargaTotem").textContent = `Pagamento confirmado. Saldo atualizado: ${formatarMoedaLocal(data.balance)}.`;
+        definirPixPendenteTotem(false);
+      } else if (data.status === "rejected" || data.status === "expired") {
+        window.clearInterval(monitorRecargaTotem);
+        document.getElementById("statusRecargaTotem").textContent = "Esta cobrança não está mais ativa. Gere uma nova recarga.";
+        definirPixPendenteTotem(false);
+      }
+    } catch (error) {
+      console.error("Erro ao consultar recarga:", error);
+    }
+  }, 5000);
+}
+
+async function chamarApiTotemCarteira(payload) {
+  const response = await fetch("/api/wallet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok && response.status !== 409) {
+    throw new Error(data.error || "Não foi possível concluir a operação.");
+  }
+  return data;
+}
+
+function criarUuidCarteira() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    const r = Math.random() * 16 | 0;
+    return (c === "x" ? r : (r & 3 | 8)).toString(16);
+  });
 }
 
 function inicializarDominioEmail() {
@@ -140,9 +339,12 @@ function inicializarTecladoTotem() {
     document.getElementById("tecladoTotemTitulo").textContent =
       campo.id === "clienteEmail" ? "Digite o e-mail" :
       campo.id === "clienteNome" ? "Digite o nome" :
+      campo.id === "clienteRa" ? "Digite o RA" :
+      campo.id === "pinPagamentoTotem" ? "Digite a senha" :
+      campo.id === "valorRecargaTotem" ? "Digite o valor" :
       "Buscar produto";
     campoEmail = campo.id === "clienteEmail";
-    modoNumerico = false;
+    modoNumerico = campo.matches("#clienteRa, #pinPagamentoTotem, #valorRecargaTotem");
     renderizarTeclas();
     teclado.classList.add("aberto");
     teclado.setAttribute("aria-hidden", "false");
@@ -278,13 +480,13 @@ function inicializarTecladoTotem() {
 
   document.addEventListener("focusin", function (evento) {
     const campo = evento.target;
-    if (campo.matches("#clienteNome, #clienteEmail, #buscaProdutos")) {
+    if (campo.matches("#clienteNome, #clienteEmail, #clienteRa, #pinPagamentoTotem, #valorRecargaTotem, #buscaProdutos")) {
       definirCampoAtivo(campo);
     }
   });
 
   document.addEventListener("pointerdown", function (evento) {
-    const campo = evento.target.closest("#clienteNome, #clienteEmail, #buscaProdutos");
+    const campo = evento.target.closest("#clienteNome, #clienteEmail, #clienteRa, #pinPagamentoTotem, #valorRecargaTotem, #buscaProdutos");
     if (!campo) return;
     evento.preventDefault();
     campo.focus();
@@ -292,7 +494,7 @@ function inicializarTecladoTotem() {
 
   window.fecharTecladoTotem = fecharTeclado;
 
-  ["clienteNome", "clienteEmail"].forEach(function (id) {
+  ["clienteNome", "clienteEmail", "clienteRa", "pinPagamentoTotem", "valorRecargaTotem"].forEach(function (id) {
     const campo = document.getElementById(id);
     if (campo) {
       campo.inputMode = "none";

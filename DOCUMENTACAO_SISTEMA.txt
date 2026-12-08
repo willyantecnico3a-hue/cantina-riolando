@@ -1,7 +1,7 @@
 DOCUMENTACAO DO SISTEMA
 CANTINA RIOLANDO / TOTEM PIZZA RUN
 
-Versao deste documento: 1.0
+Versao deste documento: 1.1
 Data: 01/12/2026
 
 ======================================================================
@@ -9,9 +9,10 @@ Data: 01/12/2026
 ======================================================================
 
 O sistema oferece um cardapio digital e um totem de autoatendimento para
-pedidos da Cantina Riolando. O comprador escolhe produtos, informa nome e
-e-mail, paga por Pix e acompanha o pedido. A equipe autenticada administra
-produtos, fila de pedidos, configuracoes e relatorios.
+pedidos da Cantina Riolando. O comprador pode pagar por Pix ou usar creditos
+previamente carregados por Pix em uma carteira vinculada a e-mail e RA.
+Clientes acompanham pedidos e movimentacoes; a equipe autenticada administra
+produtos, fila, carteiras, configuracoes e relatorios.
 
 Site de producao:
 https://cantina-riolando.vercel.app/
@@ -83,8 +84,9 @@ Versao do cardapio para celular/PWA. Compartilha o catalogo, carrinho e
 pagamento Pix com o totem. Tem atalho para consultar pedidos.
 
 minha-conta.html
-Area do cliente autenticado pelo Google. Lista os pedidos associados ao
-mesmo e-mail da conta, com itens, valor, canal e etapas do pedido.
+Area do cliente autenticado pelo Google. Lista pedidos e movimentacoes da
+carteira, consulta saldo, permite recarga via Pix e troca do PIN com codigo
+de confirmacao enviado por e-mail.
 
 login.html
 Formulario de entrada para areas administrativas protegidas.
@@ -103,7 +105,8 @@ com Excluir. Arquivar nao altera a venda confirmada nem o lucro.
 admin.html
 Painel administrativo protegido. Permite cadastrar e manter produtos,
 consultar resumo de vendas por periodo/turno, configurar dados de Pix
-armazenados no banco e pausar/reativar o totem.
+armazenados no banco, pausar/reativar o totem e gerenciar contas de creditos,
+movimentacoes, bloqueios, estornos e notificacoes.
 
 Admin e balcao exigem que o usuario tenha sessao Supabase Auth e que o
 respectivo UUID exista em public.admin_users. O cardapio/checkout e publico.
@@ -180,12 +183,27 @@ respectivo UUID exista em public.admin_users. O cardapio/checkout e publico.
                             v
           [Baixar estoque e arquivar pedido]
 
+ Pagamento com creditos:
+ [Admin confere e vincula e-mail + RA]
+                 |
+ [Aluno entra em Minha Conta / recarrega via Pix]
+                 |
+ [Mercado Pago confirma -> webhook valida pagamento e referencia]
+                 |
+ [RPC transacional credita carteira e registra ledger]
+                 |
+ [Totem valida e-mail + RA + PIN de 6 digitos]
+                 |
+ [RPC confere saldo, estoque, debita, grava pedido/itens e comprovante]
+
  Fluxos complementares:
  - Pedido pendente expirado -> /api/cancelar-pedidos-expirados ->
    status expirado e status_pagamento expired.
  - Cliente Google -> minha-conta.html -> consulta pedidos pelo e-mail
    da conta; a RLS limita os registros ao proprio cliente.
  - Administrador autenticado -> login -> balcao.html ou admin.html.
+ - Troca de PIN exige sessao Google verificada, codigo de oito digitos por
+   e-mail e novo PIN numerico de seis digitos.
 
 ======================================================================
 5. FLUXO DE PEDIDO E PAGAMENTO
@@ -225,6 +243,7 @@ minutos desde created_at.
 
 Banco: Supabase PostgreSQL.
 Script de estrutura: database.sql.
+Migracao da carteira: database.wallet.sql (executar depois de database.sql).
 
 TABELA produtos
 - id: UUID, chave primaria.
@@ -245,6 +264,7 @@ TABELA pedidos
 - turno: manha, tarde ou noite.
 - status: estado operacional do pedido.
 - status_pagamento: estado retornado/confirmado pelo gateway.
+- forma_pagamento: Pix ou saldo da carteira (adicionada pela migracao).
 - mercado_pago_payment_id: identificador da transacao no Mercado Pago.
 - mp_status_detail: detalhe do estado retornado pelo gateway.
 - pix_qr_code, pix_qr_code_base64 e pix_ticket_url: dados Pix.
@@ -276,6 +296,20 @@ TABELA public.admin_users
 VIEW relatorio_vendas_confirmadas
 - Consolida apenas pedidos com status_pagamento = "approved".
 - Inclui comprador, canal, turno, total, horarios e itens em JSON.
+
+TABELAS DA CARTEIRA (database.wallet.sql)
+- wallet_accounts: e-mail, RA, nome, saldo, hash do PIN, bloqueio por
+tentativas incorretas e status ativo. O hash e feito com pgcrypto.
+- wallet_topups: recargas Pix, valor, chave de idempotencia, referencia do
+Mercado Pago, estado, QR e vencimento.
+- wallet_ledger: registro de movimentos de recargas, compras,
+estornos, ajustes e alteracoes de PIN, com saldo apos cada movimento.
+- wallet_pin_challenges: hash do codigo temporario, tentativas e validade.
+- wallet_email_queue: notificacoes pendentes/enviadas/falhas e tentativas.
+- RPCs wallet_*: vinculam contas pela equipe, validam PIN, limitam tentativas,
+debitam saldo e estoque em transacao, confirmam recargas idempotentes,
+registram historico, permitem estorno administrativo e protegem os dados
+com RLS e funcoes security definer.
 - Alimenta o relatorio detalhado de pagamentos confirmados.
 
 FUNCOES SQL
@@ -328,6 +362,12 @@ Inicializacao e manutencao do totem:
   atividade e pausa a contagem durante pagamento pendente.
 - definirPixPendenteTotem: liga/desliga o bloqueio do temporizador durante
   a cobranca Pix.
+- inicializarCarteiraTotem / pagarComCreditosTotem: conferem conta, saldo e
+  configuracao de PIN antes de abrir a autorizacao do pagamento.
+- confirmarPagamentoCreditosTotem: envia RA, e-mail, PIN, itens e chave
+  idempotente para o servidor; o servidor valida novamente saldo e estoque.
+- abrirRecargaTotem / gerarRecargaTotem / verificarRecargaTotem: geram Pix
+  de recarga e consultam o estado sem creditar saldo no retorno do navegador.
 - mostrarFalhaCardapio: apresenta erro de carregamento e opcao de tentar
   novamente.
 - inicializarTecladoTotem: cria teclado virtual para o totem, incluindo
@@ -449,6 +489,17 @@ auth.js - CONTROLE DE ACESSO
   autorizacao administrativa e redireciona.
 
 minha-conta.js - CLIENTE
+- consultar carteira e ledger pelo e-mail da sessao Supabase Auth.
+- gerar recarga Pix usando e-mail, RA e valor; atualizar status ate a
+  confirmacao do webhook e exibir QR/copia-e-cola.
+- solicitar codigo por e-mail e alterar PIN de seis digitos.
+- consultar pedidos e historico de compras, recargas, estornos e alteracoes
+  do PIN.
+
+admin.js - CARTEIRA
+- vincular e-mail/RA/nome apos conferencia manual.
+- consultar saldos, ativar/bloquear contas e acompanhar movimentacoes.
+- estornar compras e tentar novamente notificacoes com falha. - CLIENTE
 - inicializacao DOMContentLoaded: conecta botoes, restaura sessao e observa
   mudancas de autenticacao.
 - entrarComGoogle: inicia OAuth Google.
@@ -510,6 +561,18 @@ POST /api/webhook-mercadopago
 - Atualiza pedido pelo external_reference/UUID; usa payment_id como
   alternativa de localizacao.
 - Aprovacao marca pagamento como approved e estado operacional como pago.
+- Para external_reference wallet_topup:<UUID>, atualiza estado de recarga;
+  somente approved chama wallet_confirm_topup, que valida ID/valor e credita
+  uma unica vez. Email de comprovante e processado pela fila.
+
+POST /api/wallet
+- account_status: valida e-mail + RA para o totem.
+- purchase: valida PIN e executa compra com saldo no banco.
+- create_topup / topup_status: cria ou consulta cobranca Pix de recarga.
+- request_pin_change / change_pin: envia e valida codigo de troca de PIN
+  usando a sessao autenticada do aluno.
+- admin_refund / admin_retry_email: estorno e reenvio de e-mail restritos
+  a administrador Supabase autenticado.
 
 GET ou POST /api/cancelar-pedidos-expirados
 - Executa RPC cancelar_pedidos_expirados no Supabase.
@@ -543,6 +606,13 @@ VARIAVEIS DE AMBIENTE DO SERVIDOR
 - MP_ACCESS_TOKEN: credencial de acesso do Mercado Pago, apenas server-side.
 - MP_NOTIFICATION_URL (opcional): URL explicita do webhook.
 - MP_WEBHOOK_URL (opcional): alternativa para URL do webhook.
+- SUPABASE_ANON_KEY: chave publica usada no servidor para validar sessao e
+  consultar a autorizacao administrativa.
+- GOOGLE_APPS_SCRIPT_URL: URL /exec do web app de envio criado no Google Apps
+  Script sob a conta Gmail remetente.
+- GOOGLE_APPS_SCRIPT_TOKEN: segredo compartilhado entre a Vercel e as Script
+  Properties do Apps Script; nunca incluir no codigo ou no repositorio.
+- EMAIL_REPLY_TO (opcional): endereco de resposta das notificacoes.
 
 A funcao de criar Pix monta automaticamente o webhook com
 VERCEL_PROJECT_PRODUCTION_URL ou VERCEL_URL na Vercel. Nunca expor tokens,
@@ -551,8 +621,19 @@ senha, service role key ou credenciais de login em repositorios/publicacao.
 CONFIGURACAO DO SUPABASE
 - Configurar SUPABASE_URL e SUPABASE_ANON_KEY publicas em config.js.
 - Executar/revisar database.sql no SQL Editor do projeto.
+- Executar/revisar database.wallet.sql depois de database.sql; a carteira
+  fica indisponivel ate a migracao ser aplicada.
 - Confirmar que Realtime esta habilitado para as tabelas necessarias a fila.
 - Criar conta(s) em Authentication e autorizar UUID(s) em admin_users.
+- Criar o projeto do Google Apps Script autenticado como
+  willyantecnico3a@gmail.com e publicar google-apps-script/wallet-mailer.gs
+  como web app executado pela conta remetente. Definir a Script Property
+  WALLET_MAILER_TOKEN e usar o mesmo segredo em GOOGLE_APPS_SCRIPT_TOKEN na
+  Vercel; configurar a URL de implantacao em GOOGLE_APPS_SCRIPT_URL.
+- Configurar MP_ACCESS_TOKEN, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY,
+  GOOGLE_APPS_SCRIPT_URL e GOOGLE_APPS_SCRIPT_TOKEN nas variaveis server-side
+  da Vercel. O remetente e a conta Google que implantou o web app; nao enviar
+  senha do Gmail ao sistema. O Google aplica quotas diarias de envio.
 - Configurar Google OAuth e URLs de retorno autorizadas para o dominio.
 - Rever RLS e politicas antes de uso real com dados pessoais/financeiros.
 
